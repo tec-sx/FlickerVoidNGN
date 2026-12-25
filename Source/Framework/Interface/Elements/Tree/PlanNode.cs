@@ -80,12 +80,12 @@ internal sealed class PlanNode
         Type = template.Type;
         Watched = template.Watched;
         IsWatchedFromInside = template.IsWatchedFromInside;
-        IsControl = Type == ElementType.Button || Type == ElementType.Slider;
-        TakesPointer = Type == ElementType.Slider || Type == ElementType.Scroll || Type == ElementType.PanZoom || Type == ElementType.Stage;
+        IsControl = Type == ElementType.Button || Type == ElementType.Slider || Type == ElementType.Field;
+        TakesPointer = Type == ElementType.Slider || Type == ElementType.Field || Type == ElementType.Scroll || Type == ElementType.PanZoom || Type == ElementType.Stage;
         IsActing = TakesPointer || Type == ElementType.Pages;
         if (IsActing)
         {
-            Parts = new int[(int)ElementPartType.Bar + 1];
+            Parts = new int[(int)ElementPartType.Caret + 1];
             Array.Fill(Parts, None);
         }
     }

@@ -6,6 +6,7 @@ using Straylight.Framework.Elements.Controls;
 using Straylight.Framework.Elements.Input;
 using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Elements.Styles;
+using Straylight.Framework.Elements.Templates;
 using Straylight.Framework.Elements.Texts;
 using Straylight.Framework.Elements.Tree;
 using Straylight.Framework.Painting.Shapes;
@@ -278,7 +279,10 @@ public sealed class ViewScreen
         return Focus.Move(direction);
     }
 
-    /// <summary>Runs what is in focus, as the key for it does; false when nothing is or it does nothing.</summary>
+    /// <summary>
+    /// Runs what is in focus, as the key for it does; false when nothing is or it does nothing. A field is begun to be written in with all
+    /// of it selected, and one that is written in is ended and run.
+    /// </summary>
     public bool Accept()
     {
         int node = Focus.Node;
@@ -287,6 +291,14 @@ public sealed class ViewScreen
             return false;
         }
 
+        if (Tree.Plans[node].Type == ElementType.Field && !IsWriting)
+        {
+            FieldControl field = (FieldControl)Tree.GetActing(node);
+            field.Enter();
+            return true;
+        }
+
+        Controls.StopWriting(true);
         PlanBinding? run = Tree.Plans[node].Accept ?? Tree.Plans[node].Press;
         if (run == null)
         {
@@ -296,6 +308,105 @@ public sealed class ViewScreen
         Painter.Ripples.StartAround(node);
         _calls.Run(node, run);
         return true;
+    }
+
+    /// <summary>Whether the player writes in a field, so the keys are its and no action's.</summary>
+    public bool IsWriting
+    {
+        get
+        {
+            return Controls.Written != null;
+        }
+    }
+
+    /// <summary>Writes a letter, by its Unicode number, in place of what is selected.</summary>
+    public void WriteLetter(int letter)
+    {
+        if (!Rune.IsValid(letter) || Controls.Written == null)
+        {
+            return;
+        }
+
+        Rune rune = new Rune(letter);
+        Span<char> signs = stackalloc char[2];
+        int count = rune.EncodeToUtf16(signs);
+        Controls.Written.Replace(signs.Slice(0, count));
+    }
+
+    /// <summary>Writes a text, as one pasted, in place of what is selected: on one line, whatever it was on.</summary>
+    public void WriteText(string text)
+    {
+        if (Controls.Written == null)
+        {
+            return;
+        }
+
+        StringBuilder line = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (!char.IsControl(text[i]))
+            {
+                line.Append(text[i]);
+            }
+            else if (text[i] != '\r' && i < text.Length - 1)
+            {
+                line.Append(' ');
+            }
+        }
+
+        Controls.Written.Replace(line.ToString());
+    }
+
+    /// <summary>Moves the caret of the field written in, selecting what it passes or nothing.</summary>
+    public void MoveCaret(CaretMoveType move, bool isSelecting)
+    {
+        if (Controls.Written != null)
+        {
+            Controls.Written.Move(move, isSelecting);
+        }
+    }
+
+    /// <summary>Erases what is selected in the field written in, or up to where its caret would go.</summary>
+    public void Erase(CaretMoveType move)
+    {
+        if (Controls.Written != null)
+        {
+            Controls.Written.Erase(move);
+        }
+    }
+
+    public void SelectAll()
+    {
+        if (Controls.Written != null)
+        {
+            Controls.Written.SelectAll();
+        }
+    }
+
+    /// <summary>Whether something is selected in the field written in.</summary>
+    public bool HasSelected
+    {
+        get
+        {
+            return Controls.Written != null && Controls.Written.GetSelected().Length > 0;
+        }
+    }
+
+    /// <summary>What is selected in the field written in; empty for nothing.</summary>
+    public string GetSelected()
+    {
+        if (Controls.Written == null)
+        {
+            return string.Empty;
+        }
+
+        return Controls.Written.GetSelected().ToString();
+    }
+
+    /// <summary>Ends the writing in a field if there is any; not kept, the field has what it had before.</summary>
+    public void StopWriting(bool isKept)
+    {
+        Controls.StopWriting(isKept);
     }
 
     // Lays out and paints what changed; true when that changed what is to be seen once more.

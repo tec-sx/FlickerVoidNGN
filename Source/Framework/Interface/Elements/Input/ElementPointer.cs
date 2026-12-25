@@ -98,6 +98,12 @@ internal sealed class ElementPointer
     {
         LetGo();
         int over = _painter.FindHit(_point);
+        int written = _focus.Written;
+        if (written != ElementTree.None && (over == ElementTree.None || !_tree.IsInside(over, written)))
+        {
+            _focus.StopWriting();
+        }
+
         FocusOver(over);
         int rippled = _painter.Ripples.FindTaker(over);
         Vector2 at;
@@ -158,6 +164,11 @@ internal sealed class ElementPointer
 
     private void FocusOver(int over)
     {
+        if (_focus.Written != ElementTree.None)
+        {
+            return;
+        }
+
         int target = FindTarget(over);
         if (target != ElementTree.None)
         {

@@ -44,6 +44,9 @@ public static class ElementNames
             case "Slider":
                 type = ElementType.Slider;
                 return true;
+            case "Field":
+                type = ElementType.Field;
+                return true;
             case "Scroll":
                 type = ElementType.Scroll;
                 return true;
@@ -123,6 +126,13 @@ public static class ElementNames
                 return Match(name, "scene", ElementAttributeType.Scene);
             case ElementType.Slider:
                 return FindOfSlider(name);
+            case ElementType.Field:
+                if (name == "most")
+                {
+                    return ElementAttributeType.Most;
+                }
+
+                return Match(name, "value", ElementAttributeType.Value);
             case ElementType.PanZoom:
                 return FindOfPanZoom(name);
             default:
@@ -130,9 +140,24 @@ public static class ElementNames
         }
     }
 
-    /// <summary>What a word says an element is of the slider or scroll it lies in, or none.</summary>
+    /// <summary>What a word says an element is of the slider, scroll or field it lies in, or none.</summary>
     public static ElementPartType FindPart(string word, ElementType whole)
     {
+        if (whole == ElementType.Field)
+        {
+            switch (word)
+            {
+                case "words":
+                    return ElementPartType.Words;
+                case "caret":
+                    return ElementPartType.Caret;
+                case "fill":
+                    return ElementPartType.Fill;
+                default:
+                    return ElementPartType.None;
+            }
+        }
+
         if (word == "thumb")
         {
             return ElementPartType.Thumb;

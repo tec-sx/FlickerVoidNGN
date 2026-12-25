@@ -228,8 +228,43 @@ public sealed class WorldScreens
         }
     }
 
+    /// <summary>The views of the screen with a field the player writes in, or null; one the player can use no longer is written in no longer.</summary>
+    internal ViewScreen? FindWritten()
+    {
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            WorldScreen screen = _screens[i];
+            if (!screen.Views.IsWriting)
+            {
+                continue;
+            }
+
+            if (screen.TakesPointer && _entities.IsActive(screen.Entity))
+            {
+                return screen.Views;
+            }
+
+            screen.Views.StopWriting(true);
+        }
+
+        return null;
+    }
+
+    /// <summary>Ends the writing on all screens but one.</summary>
+    internal void StopWriting(WorldScreen? except)
+    {
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_screens[i] != except)
+            {
+                _screens[i].Views.StopWriting(true);
+            }
+        }
+    }
+
     internal void PressPointer()
     {
+        StopWriting(_over);
         if (_over != null)
         {
             _over.Views.PressPointer();

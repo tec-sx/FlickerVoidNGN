@@ -45,6 +45,11 @@ internal abstract class ActingControl : ElementControl
         }
     }
 
+    /// <summary>The part of its box that what lies in it is cut off to: all of it unless a control says less.</summary>
+    public virtual void FitCut(ref Vector2 position, ref Vector2 size, ref PaintCorners corners)
+    {
+    }
+
     /// <summary>A value an attribute of its tag gives it.</summary>
     public virtual void Say(ElementAttributeType attribute, in ViewValue value)
     {

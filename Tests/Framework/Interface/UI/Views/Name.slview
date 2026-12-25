@@ -1,0 +1,5 @@
+<!-- A field, 300 by 60 pixels of the tests' screen, and a button beside it, that keep the name. -->
+<Row model="NameModel" align="left top" holds-focus="true">
+  <Field id="name" size="450 90" value="{Name}" accept="{Keep}" fill="#202020"><Text part="words"/><Box part="caret" width="2" align="left" fill="#FFFFFF"/></Field>
+  <Button id="keep" size="150 90" press="{Keep}" fill="#404040"/>
+</Row>

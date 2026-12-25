@@ -524,7 +524,7 @@ public sealed class TemplateBuilder
     private void SetPart(TemplateNode node, ReadAttribute attribute)
     {
         int whole = node.Parent;
-        while (whole != TemplateNode.None && _template.Nodes[whole].Type != ElementType.Slider && _template.Nodes[whole].Type != ElementType.Scroll)
+        while (whole != TemplateNode.None && !HasParts(_template.Nodes[whole].Type))
         {
             if (_template.Nodes[whole].Type == ElementType.Each)
             {
@@ -536,7 +536,7 @@ public sealed class TemplateBuilder
 
         if (whole == TemplateNode.None)
         {
-            throw new MarkupException(attribute.Place, "a part lies in a Slider or in a Scroll.");
+            throw new MarkupException(attribute.Place, "a part lies in a Slider, a Scroll or a Field.");
         }
 
         ElementType type = _template.Nodes[whole].Type;
@@ -545,6 +545,11 @@ public sealed class TemplateBuilder
         if (part == ElementPartType.None && type == ElementType.Slider)
         {
             throw new MarkupException(attribute.Place, "a Slider's part is its track, fill, thumb, less or more.");
+        }
+
+        if (part == ElementPartType.None && type == ElementType.Field)
+        {
+            throw new MarkupException(attribute.Place, "a Field's part is its words, its caret or its fill.");
         }
 
         if (part == ElementPartType.None)
@@ -557,8 +562,23 @@ public sealed class TemplateBuilder
             throw new MarkupException(attribute.Place, "a bar stands in its Scroll itself, beside what is scrolled.");
         }
 
+        if (type == ElementType.Field && node.Parent != whole)
+        {
+            throw new MarkupException(attribute.Place, "a Field's part stands in its Field itself.");
+        }
+
+        if (part == ElementPartType.Words && node.Type != ElementType.Text)
+        {
+            throw new MarkupException(attribute.Place, "a Field's words are a Text.");
+        }
+
         node.Part = part;
         node.PartOf = whole;
+    }
+
+    private static bool HasParts(ElementType type)
+    {
+        return type == ElementType.Slider || type == ElementType.Scroll || type == ElementType.Field;
     }
 
     private void SetOwn(TemplateNode node, ElementAttributeType type, ReadAttribute attribute)

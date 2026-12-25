@@ -7,7 +7,7 @@ namespace Straylight.Framework.Elements.Styles;
 internal static class StateNames
 {
     // In the order of their bits.
-    private static readonly string[] s_names = new string[] { "hover", "focus", "focus-within", "pressed", "checked", "disabled", "new" };
+    private static readonly string[] s_names = new string[] { "hover", "focus", "focus-within", "pressed", "checked", "disabled", "new", "writing" };
 
     /// <summary>The state a word names, or none.</summary>
     public static ElementStates Find(string name)

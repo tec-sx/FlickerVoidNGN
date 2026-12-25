@@ -21,6 +21,7 @@ public sealed class ViewAnalyzerTests
             public int Count => 0;
             public bool IsOpen { get; set; }
             public float Share { get; set; }
+            public string Title { get; set; } = "";
             public void Close() { }
             public void Take(Item item) { }
             public void Read(Note note) { }
@@ -45,6 +46,7 @@ public sealed class ViewAnalyzerTests
                   <Frame><Button press="{Close}"/></Frame>
                   <Meter value="{Share}"/>
                   <Slider value="{Share}"><Box part="track"/><Thumb/></Slider>
+                  <Field value="{Title}" most="{Count}" accept="{Close}"><Text part="words"/><Box part="caret"/></Field>
                 </Column>
                 """)
             .Check();
@@ -66,6 +68,7 @@ public sealed class ViewAnalyzerTests
     [InlineData("""<Each in="{Count}"><Text/></Each>""", "Bag.slview(2,9): 'Count' is no list of view models or of texts.")]
     [InlineData("""<Show model="{Count}"/>""", "Bag.slview(2,9): 'Count' is no view model.")]
     [InlineData("""<Slider value="{Count}"/>""", "Bag.slview(2,11): 'Count' can't be set, and 'value' sets it.")]
+    [InlineData("""<Field value="{Share}"/>""", "Bag.slview(2,10): 'Share' is no text, and a Field's value is one.")]
     [InlineData("""<Each in="{Items}"><Button press="{^Read}"/></Each>""", "Bag.slview(2,30): 'Read' takes Note, and here it is given Item.")]
     [InlineData("""<Text txet="a"/>""", "Bag.slview(2,9): a Text has no 'txet'*")]
     [InlineData("""<Chip/>""", "Bag.slview(2,4): there is no element 'Chip', nor a view Chip.slview.")]

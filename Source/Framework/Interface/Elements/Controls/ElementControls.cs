@@ -31,6 +31,9 @@ internal sealed class ElementControls
         Calls = calls;
     }
 
+    /// <summary>The field the player writes in, or null.</summary>
+    public FieldControl? Written { get; private set; }
+
     /// <summary>The pixels scenes are seen on, which look different each frame without anything here having changed.</summary>
     public PaintArea Live { get; private set; }
 
@@ -42,6 +45,9 @@ internal sealed class ElementControls
         {
             case ElementType.Slider:
                 control = new SliderControl(this, node);
+                break;
+            case ElementType.Field:
+                control = new FieldControl(this, node);
                 break;
             case ElementType.Scroll:
                 control = new ScrollControl(this, node);
@@ -69,6 +75,11 @@ internal sealed class ElementControls
         control.End();
         _stale.Remove(control);
         _moving.Remove(control);
+        if (ReferenceEquals(control, Written))
+        {
+            Written = null;
+        }
+
         StageControl? stage = control as StageControl;
         if (stage != null)
         {
@@ -79,6 +90,24 @@ internal sealed class ElementControls
         if (pages != null)
         {
             Arrived.Remove(pages);
+        }
+    }
+
+    /// <summary>A field is written in from now, and any other no longer.</summary>
+    public void Write(FieldControl field)
+    {
+        StopWriting(true);
+        Written = field;
+    }
+
+    /// <summary>Ends the writing in a field if there is any; not kept, the field has what it had before.</summary>
+    public void StopWriting(bool isKept)
+    {
+        FieldControl? field = Written;
+        Written = null;
+        if (field != null)
+        {
+            field.Stop(isKept);
         }
     }
 

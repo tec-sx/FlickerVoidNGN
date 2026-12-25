@@ -138,7 +138,7 @@ public sealed class SliderControlTests
     }
 
     [Theory]
-    [InlineData("""<Box><Box part="thumb"/></Box>""", "*a part lies in a Slider or in a Scroll*")]
+    [InlineData("""<Box><Box part="thumb"/></Box>""", "*a part lies in a Slider, a Scroll or a Field*")]
     [InlineData("""<Slider><Box part="bar"/></Slider>""", "*a Slider's part is its track, fill, thumb, less or more*")]
     [InlineData("""<Scroll><Box><Box part="bar"/></Box></Scroll>""", "*a bar stands in its Scroll itself*")]
     public void APartInTheWrongPlaceIsTold(string view, string told)

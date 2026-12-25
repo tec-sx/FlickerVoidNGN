@@ -25,7 +25,19 @@ public sealed partial class TerminalModel : ViewModel
 {
     public int Rings;
 
+    public string Code { get; set => Set(ref field, value); } = "";
+
     public void Ring() => Rings++;
+}
+
+/// <summary>A name the player writes.</summary>
+public sealed partial class NameModel : ViewModel
+{
+    public int Kept;
+
+    public string Name { get; set => Set(ref field, value); } = "Ale";
+
+    public void Keep() => Kept++;
 }
 
 /// <summary>Buttons under each other, each counting its presses.</summary>

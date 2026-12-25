@@ -163,6 +163,52 @@ internal sealed class TextTable
         return text.Size;
     }
 
+    /// <summary>How far from the left of a box a letter of a text on one line stands, or for the one after the last where the text ends.</summary>
+    public float FindPlace(int row, int letter, float width)
+    {
+        ref TextRow text = ref Rows[row];
+        if (text.LineCount == 0)
+        {
+            return 0;
+        }
+
+        int glyph = 0;
+        for (int i = 0; i < letter; i++)
+        {
+            if (!char.IsLowSurrogate(text.Letters[i]))
+            {
+                glyph++;
+            }
+        }
+
+        return FindStart(text, text.Lines[0], width) + FindEdge(text, glyph);
+    }
+
+    /// <summary>The letter of a text on one line whose left edge is the nearest to a place in a box, or the one after the last.</summary>
+    public int FindLetter(int row, float across, float width)
+    {
+        ref TextRow text = ref Rows[row];
+        if (text.LineCount == 0)
+        {
+            return 0;
+        }
+
+        across -= FindStart(text, text.Lines[0], width);
+        int glyph = 0;
+        int letter = 0;
+        while (glyph < text.GlyphCount && across > (FindEdge(text, glyph) + FindEdge(text, glyph + 1)) * 0.5f)
+        {
+            glyph++;
+            letter++;
+            if (letter < text.LetterCount && char.IsLowSurrogate(text.Letters[letter]))
+            {
+                letter++;
+            }
+        }
+
+        return letter;
+    }
+
     /// <summary>
     /// Paints a text into a box that begins at a position and is a width wide, on a list of a group. Each line stands on whole pixels, as
     /// thin letters are clearest there.
@@ -196,16 +242,7 @@ internal sealed class TextTable
         for (int i = 0; i < text.LineCount; i++)
         {
             ref TextLine line = ref text.Lines[i];
-            float x = position.X;
-            if (text.Style.Align == StyleAlignType.Center)
-            {
-                x += (width - line.Width) * 0.5f;
-            }
-            else if (text.Style.Align == StyleAlignType.End)
-            {
-                x += width - line.Width;
-            }
-
+            float x = position.X + FindStart(text, line, width);
             float start = 0;
             if (line.Count > 0)
             {
@@ -249,6 +286,39 @@ internal sealed class TextTable
 
             baseline += lineHeight;
         }
+    }
+
+    // How far from a box's left a line begins.
+    private static float FindStart(in TextRow text, in TextLine line, float width)
+    {
+        if (text.Style.Align == StyleAlignType.Center)
+        {
+            return (width - line.Width) * 0.5f;
+        }
+
+        if (text.Style.Align == StyleAlignType.End)
+        {
+            return width - line.Width;
+        }
+
+        return 0;
+    }
+
+    // Where a letter begins, or for the one after the last where that ends.
+    private static float FindEdge(in TextRow text, int glyph)
+    {
+        if (glyph < text.GlyphCount)
+        {
+            return text.Glyphs[glyph].X;
+        }
+
+        if (text.GlyphCount == 0)
+        {
+            return 0;
+        }
+
+        ref GlyphPlace last = ref text.Glyphs[text.GlyphCount - 1];
+        return last.X + last.Advance;
     }
 
     private static void AddRule(PaintList list, OutlineTable? outlines, int group, Vector2 at, Vector2 size, PaintColor color, in PaintGlow glow)

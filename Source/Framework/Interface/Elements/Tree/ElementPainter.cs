@@ -408,7 +408,15 @@ internal sealed class ElementPainter
 
         if (look.IsClipped || (acting != null && acting.IsCut))
         {
-            context.Clip = AddClip(context, position, size, look.Corners);
+            Vector2 cutAt = position;
+            Vector2 cutSize = size;
+            PaintCorners corners = look.Corners;
+            if (acting != null)
+            {
+                acting.FitCut(ref cutAt, ref cutSize, ref corners);
+            }
+
+            context.Clip = AddClip(context, cutAt, cutSize, corners);
 
             // What is cut off is in a group of its own, as a group is cut off as one.
             context.Row = AddGroup(ElementTree.None, null, 0, context.Row, default, default, default, 1, context);

@@ -110,6 +110,38 @@ public sealed class WorldScreensTests : IDisposable
     }
 
     [Fact]
+    public void AFieldOnItIsWrittenInUntilAPressElsewhereOrThePlayerIsAway()
+    {
+        const float FieldY = 360 - (0.3f * 72);
+        _yard.Build();
+        _yard.Game.Click(ButtonX, FieldY);
+        Write("45");
+        _yard.Bell.Code.Should().Be("45");
+
+        _yard.Game.Click(100, 100);
+        Write("1");
+        _yard.Bell.Code.Should().Be("45");
+        _yard.Game.Game.Input!.KeyboardCaptured.Should().BeFalse();
+
+        _yard.Game.Click(ButtonX, FieldY);
+        Write("1");
+        _yard.Screen.TakesPointer = false;
+        Write("2");
+        _yard.Bell.Code.Should().Be("451");
+        _yard.Game.Game.Input.KeyboardCaptured.Should().BeFalse();
+
+        void Write(string letters)
+        {
+            foreach (char letter in letters)
+            {
+                _yard.Game.Game.Engine.Input!.Events.Add(InputEvent.TextTyped(letter));
+            }
+
+            _yard.Game.Frame();
+        }
+    }
+
+    [Fact]
     public void OneThatTakesNoPointerIsOnlyToLookAt()
     {
         _yard.Build();

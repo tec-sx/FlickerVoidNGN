@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Samplers;
 using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
@@ -75,6 +76,7 @@ public sealed class UIManager : IDisposable
     private readonly PictureTable? _pictures;
     private readonly RenderManager? _render;
     private readonly UIPass? _pass;
+    private readonly FieldKeys _fieldKeys;
     private ViewScreen _shown;
     private Vector2 _point;
     private string _culture;
@@ -82,6 +84,7 @@ public sealed class UIManager : IDisposable
     private int _problemVersion;
     private int _problemsTold;
     private bool _isToldOver;
+    private bool _isKeyboardTaken;
     private bool _disposed;
 
     /// <summary>
@@ -118,6 +121,13 @@ public sealed class UIManager : IDisposable
         }
 
         _size = size;
+        Window? window = null;
+        if (graphics is not null)
+        {
+            window = graphics.Window;
+        }
+
+        _fieldKeys = new FieldKeys(input, window);
         _files = new AssemblyViews();
         GpuSampler? sampler = null;
         if (render is not null && graphics is not null)
@@ -209,9 +219,9 @@ public sealed class UIManager : IDisposable
         if (shown != _shown)
         {
             _shown.LeavePointer();
+            _shown.StopWriting(true);
             Screens.LeavePointer();
             _shown = shown;
-            _actions.CaptureKeyboard(Preview.IsOn);
         }
 
         int others = _actions.Pointer.Overs;
@@ -227,11 +237,26 @@ public sealed class UIManager : IDisposable
             _shown.LeavePointer();
             Screens.LeavePointer();
             _point = _input.MousePosition;
+            if (_input.WasPressed(MouseButton.Left))
+            {
+                _shown.StopWriting(true);
+                Screens.StopWriting(null);
+            }
         }
         else
         {
             ReadEvents();
             isOver |= _shown.IsPointerOver || Screens.IsPointerOver;
+        }
+
+        // The key that ends the writing is the field's too, so it is no action's until it was let go.
+        bool takesKeyboard = Preview.IsOn || FindWritten() != null;
+        ReadKeys();
+        takesKeyboard |= FindWritten() != null;
+        if (takesKeyboard != _isKeyboardTaken)
+        {
+            _actions.CaptureKeyboard(takesKeyboard);
+            _isKeyboardTaken = takesKeyboard;
         }
 
         // Told as it changes, so another interface over the game can tell the actions its own.
@@ -354,6 +379,35 @@ public sealed class UIManager : IDisposable
         _files.Dispose();
     }
 
+    // The views with a field the player writes in: those on the player's screen before one in the world.
+    private ViewScreen? FindWritten()
+    {
+        if (_shown.IsWriting)
+        {
+            return _shown;
+        }
+
+        return Screens.FindWritten();
+    }
+
+    // A field written in gets the keys, and a view tried in the game's place those that move the focus.
+    private void ReadKeys()
+    {
+        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
+        {
+            ViewScreen? written = FindWritten();
+            if (written != null)
+            {
+                _fieldKeys.Read(written, events[i]);
+            }
+            else if (Preview.IsOn && events[i].Type == InputEventType.KeyDown)
+            {
+                Preview.Press((Key)events[i].Code);
+            }
+        }
+    }
+
     private void ReadEvents()
     {
         Vector2 point = _point;
@@ -397,13 +451,6 @@ public sealed class UIManager : IDisposable
                 MovePointer(point);
                 _shown.TurnWheel(item.X);
                 Screens.TurnWheel(item.X);
-                break;
-            case InputEventType.KeyDown:
-                if (Preview.IsOn)
-                {
-                    Preview.Press((Key)item.Code);
-                }
-
                 break;
             case InputEventType.FocusLost:
                 // What was held is let go away from everything, so nothing is pressed by it.

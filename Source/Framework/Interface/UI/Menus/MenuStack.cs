@@ -172,7 +172,12 @@ public sealed class MenuStack
 
         // Asked anew each time, as what was run or Back may have closed the top menu.
         top = Top;
-        if (top is not null)
+        if (_screen.IsWriting && !Actions.Back.IsNone && _actions.WasPressed(Actions.Back))
+        {
+            // Back of a gamepad leaves the field, not the menu; the keyboard's is the field's own.
+            _screen.StopWriting(false);
+        }
+        else if (top is not null)
         {
             top.Read(_actions, Actions);
         }

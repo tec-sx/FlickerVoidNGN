@@ -59,6 +59,26 @@ internal sealed class ElementFocus
         }
     }
 
+    /// <summary>The field the player writes in, which keeps the focus as the pointer passes over others, or none.</summary>
+    public int Written
+    {
+        get
+        {
+            if (_controls.Written == null)
+            {
+                return ElementTree.None;
+            }
+
+            return _controls.Written.Node;
+        }
+    }
+
+    /// <summary>Ends the writing in a field.</summary>
+    public void StopWriting()
+    {
+        _controls.StopWriting(true);
+    }
+
     /// <summary>Whether an element can be acted on: it takes the focus, is of use and lies in no part behind the one that holds the focus.</summary>
     public bool CanTake(int node)
     {
@@ -107,6 +127,8 @@ internal sealed class ElementFocus
             _styler.SetStates(before, ElementStates.Focus, false);
         }
 
+        // A field is written in only while it has the focus.
+        _controls.StopWriting(true);
         _focused = _tree.GetHandle(node);
         _within.Set(node);
         if (node != ElementTree.None)

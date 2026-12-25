@@ -19,7 +19,7 @@ public sealed class MenuStackTestsBuilder : IDisposable
           "actions": [
             { "id": "Input.Use", "bindings": [ { "button": "Left" } ] },
             { "id": "Input.Hub", "bindings": [ { "key": "Tab" } ] },
-            { "id": "Input.Back", "bindings": [ { "key": "Escape" } ] },
+            { "id": "Input.Back", "bindings": [ { "key": "Escape" }, { "gamepad": "East" } ] },
             { "id": "Input.Accept", "bindings": [ { "key": "Enter" } ] },
             { "id": "Input.Navigate", "bindings": [
               { "key": "Up", "value": [0, 1] }, { "key": "Left", "value": [-1, 0] }, { "key": "Down", "value": [0, -1] }, { "key": "Right", "value": [1, 0] } ] },

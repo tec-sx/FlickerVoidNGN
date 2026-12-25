@@ -230,6 +230,11 @@ internal sealed class ViewChecker
                     return name + " can't be set, and '" + binding.Place.Name + "' sets it.";
                 }
 
+                if (template.Nodes[binding.Node].Type == ElementType.Field && member.Type != ModelMemberType.Text)
+                {
+                    return name + " is no text, and a Field's value is one.";
+                }
+
                 break;
         }
 

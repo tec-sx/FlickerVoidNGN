@@ -23,6 +23,9 @@ public enum ElementType : byte
     /// <summary>A value between two others, moved by its parts, the pointer and the keys.</summary>
     Slider,
 
+    /// <summary>A line of text the player writes.</summary>
+    Field,
+
     /// <summary>What is higher than its room, moved by the wheel, its bar and the focus.</summary>
     Scroll,
 

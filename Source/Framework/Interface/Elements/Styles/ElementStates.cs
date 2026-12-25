@@ -28,6 +28,9 @@ public enum ElementStates : uint
     /// <summary>It was not on the screen in the picture before; it is so for one picture, which it changes from as its style takes time to.</summary>
     New = 1 << 6,
 
+    /// <summary>The player writes in it.</summary>
+    Writing = 1 << 7,
+
     /// <summary>The first of the classes a view puts on and takes off while it shows.</summary>
     FirstClass = 1 << 8,
 }

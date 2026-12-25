@@ -257,7 +257,7 @@ public sealed class StyleReader
                         _sheet.Path,
                         line,
                         column,
-                        "there is no state ':" + name + "'; there are :hover, :focus, :focus-within, :pressed, :checked, :disabled and :new.");
+                        "there is no state ':" + name + "'; there are :hover, :focus, :focus-within, :pressed, :checked, :disabled, :new and :writing.");
                 }
 
                 part.States |= state;
