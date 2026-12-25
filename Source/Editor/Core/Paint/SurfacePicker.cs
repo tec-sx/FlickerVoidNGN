@@ -80,6 +80,19 @@ public sealed class SurfacePicker
         return !hit.Entity.IsNone;
     }
 
+    /// <summary>The file of the material of what a ray met; empty for the ground, which has many, and for what is drawn with the default one.</summary>
+    public string FindMaterial(in SurfaceHit hit)
+    {
+        if (hit.Entity.IsNone || hit.IsGround)
+        {
+            return string.Empty;
+        }
+
+        ReadOnlySpan<Material?> materials = Graphics.Meshes.GetMaterials(hit.Entity);
+        Material? material = hit.Part < materials.Length ? materials[hit.Part] : null;
+        return material is null ? string.Empty : material.Name;
+    }
+
     /// <summary>Adds every look there is to see; the terrain has none.</summary>
     public void CollectAll(List<Entity> looks)
     {
@@ -261,6 +274,7 @@ public sealed class SurfacePicker
         hit.Entity = look;
         hit.Point = seen.Ray.GetPoint(hit.Distance);
         hit.Normal = Vector3.Normalize(normal);
+        hit.Part = shape.GetPart(triangle);
         hit.IsGround = false;
     }
 

@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:paint="using:Straylight.Editor.Core.Paint"
+             xmlns:inspector="using:Straylight.Editor.Inspector"
+             xmlns:controls="using:Straylight.Editor.Controls"
+             xmlns:viewports="using:Straylight.Editor.Viewports"
+             xmlns:shell="using:Straylight.Editor"
+             x:Class="Straylight.Editor.Viewports.DecalToolView"
+             x:DataType="paint:DecalToolSettings">
+  <!-- What the decal tool lays, and how the next one lies. -->
+  <StackPanel>
+    <controls:PanelCard Header="Decal" Icon="{x:Static shell:LucideIcons.Stamp}" Summary="{Binding MaterialName}">
+      <viewports:PaintTilesView Margin="0,4,0,0" />
+    </controls:PanelCard>
+    <controls:PanelCard Header="Place" Icon="{x:Static shell:LucideIcons.Fit}" Summary="{Binding Summary}">
+      <StackPanel Spacing="2">
+        <controls:PanelRow Label="Width" ToolTip.Tip="Its height follows the picture's (Ctrl+wheel, or [ and ])">
+          <inspector:DragNumberBox Value="{Binding Width}" Unit="m" Minimum="{x:Static paint:DecalToolSettings.Least}" Maximum="{x:Static paint:DecalToolSettings.MostWidth}" Step="0.01" Format="0.00" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Turn" ToolTip.Tip="From upright, counterclockwise (Alt+wheel)">
+          <inspector:DragNumberBox Value="{Binding Turn}" Unit="°" Minimum="-180" Maximum="180" Step="1" Format="0.#" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Depth" ToolTip.Tip="How far it reaches before and behind the surface, together">
+          <inspector:DragNumberBox Value="{Binding Depth}" Unit="m" Minimum="{x:Static paint:DecalToolSettings.Least}" Maximum="{x:Static paint:DecalToolSettings.MostDepth}" Step="0.01" Format="0.00" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Opacity">
+          <inspector:DragNumberBox Value="{Binding Opacity}" Unit="%" Minimum="0" Maximum="100" Step="1" Format="0" />
+        </controls:PanelRow>
+        <controls:PanelRow Label="Random turn" ToolTip.Tip="Each one laid is turned another way">
+          <ToggleButton Theme="{StaticResource Switch}" IsChecked="{Binding TurnsAtRandom}" AutomationProperties.Name="Random turn" />
+        </controls:PanelRow>
+      </StackPanel>
+    </controls:PanelCard>
+  </StackPanel>
+</UserControl>

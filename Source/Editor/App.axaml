@@ -47,6 +47,7 @@
     </DataTemplate>
     <!-- And those of Paint's. -->
     <DataTemplate DataType="paint:PaintToolSettings"><viewports:PaintLayersView /></DataTemplate>
+    <DataTemplate DataType="paint:DecalToolSettings"><viewports:DecalToolView /></DataTemplate>
     <!-- The panels of the creations made on a stage, and the bars over it. -->
     <DataTemplate DataType="vehicles:VehicleEditorViewModel"><vehicles:VehiclePanelView /></DataTemplate>
     <DataTemplate DataType="vehicles:VehicleDriveViewModel"><vehicles:VehicleDriveView /></DataTemplate>

@@ -67,6 +67,9 @@ public sealed class PaintTile : ObservableObject
     /// <summary>Whether its picture is of its material as that is now.</summary>
     internal bool IsDrawn { get; set; }
 
+    /// <summary>The material it is shown on; empty for the picture's own plaster.</summary>
+    internal string Under { get; set; } = string.Empty;
+
     private void Choose()
     {
         _palette.Material = Material;

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Core.Inspector;
 using Straylight.Editor.Core.Paint;
+using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Viewports;
 
@@ -17,24 +18,26 @@ namespace Straylight.Editor.Viewports;
 public sealed partial class PaintToolsViewModel : ToolPanelViewModel
 {
     private static readonly PaintTabType[] BrushTabs = new PaintTabType[] { PaintTabType.Brush, PaintTabType.Layers };
+    private static readonly PaintTabType[] DecalTabs = new PaintTabType[] { PaintTabType.Decal, PaintTabType.Layers };
 
     private readonly ViewportViewModel _viewport;
+    private ModeToolGroup? _group;
 
     public PaintToolsViewModel(ViewportViewModel viewport)
         : base(viewport.Paint)
     {
         _viewport = viewport;
         Settings = PaintTools.FindSettings(viewport.Tools.Paint);
+        Settings.Show(viewport.Paint);
         Settings.PropertyChanged += FollowSettings;
         Func<IReadOnlyList<string>> find = Settings.FindMaterials;
         Action<string?> chosen = ChangeMaterial;
         LayerMaterial = new AssetPickerViewModel(find, false, chosen);
+        Refresh();
     }
 
-    public IReadOnlyList<PaintTabType> Tabs
-    {
-        get { return BrushTabs; }
-    }
+    /// <summary>The kind of the tool in hand, or of the last one, and the layers.</summary>
+    public IReadOnlyList<PaintTabType> Tabs { get; private set; } = BrushTabs;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsToolTab), nameof(IsLayersTab))]
@@ -111,6 +114,30 @@ public sealed partial class PaintToolsViewModel : ToolPanelViewModel
     public string UnderText
     {
         get { return CanLower ? "Lay it under " + FindName(Layer!.Number - 1) : string.Empty; }
+    }
+
+    /// <summary>Once a frame: the layers it shows follow the scene, which only the brushes see to otherwise.</summary>
+    public void Follow()
+    {
+        if (IsLayersTab && Panel != Settings)
+        {
+            Settings.Follow();
+        }
+    }
+
+    /// <summary>A tool of another kind comes with its own tab.</summary>
+    public override void Refresh()
+    {
+        ModeToolGroup? group = _viewport.Paint.Group;
+        if (group is not null && group != _group)
+        {
+            _group = group;
+            Tabs = group.Name == PaintTools.DecalGroup ? DecalTabs : BrushTabs;
+            OnPropertyChanged(nameof(Tabs));
+            Tab = Tabs[0];
+        }
+
+        base.Refresh();
     }
 
     [RelayCommand]

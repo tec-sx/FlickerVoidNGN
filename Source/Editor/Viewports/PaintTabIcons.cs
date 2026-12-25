@@ -12,7 +12,15 @@ public static class PaintTabIcons
 
     public static Geometry FindIcon(PaintTabType tab)
     {
-        return tab == PaintTabType.Layers ? LucideIcons.Layers : LucideIcons.Brush;
+        switch (tab)
+        {
+            case PaintTabType.Decal:
+                return LucideIcons.Stamp;
+            case PaintTabType.Layers:
+                return LucideIcons.Layers;
+            default:
+                return LucideIcons.Brush;
+        }
     }
 
     public static string FindName(PaintTabType tab)

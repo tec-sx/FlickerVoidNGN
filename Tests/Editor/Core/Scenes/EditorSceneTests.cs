@@ -423,6 +423,28 @@ public sealed class EditorSceneTests : IDisposable
     }
 
     [Fact]
+    public void FindsWhichOfItsEntitiesOneOfTheGameIsOrHangsUnder()
+    {
+        EditorScene scene = _builder.Open(Yard, Bell);
+        scene.ShowChanges();
+        Entity bell = scene.Find("Bell")!;
+        Straylight.Framework.Entities.Entity shown = FindShown(scene, bell);
+        Straylight.Framework.Entities.Entity clapper = scene.Game.Entities.Create();
+        scene.Game.Transforms.Add(clapper, Transform.Identity, shown);
+        Straylight.Framework.Entities.Entity knot = scene.Game.Entities.Create();
+        scene.Game.Transforms.Add(knot, Transform.Identity, clapper);
+        Straylight.Framework.Entities.Entity loose = scene.Game.Entities.Create();
+        scene.Game.Transforms.Add(loose, Transform.Identity, Straylight.Framework.Entities.Entity.None);
+
+        scene.FindPlaced(shown).Should().BeSameAs(bell);
+        scene.FindPlaced(clapper).Should().BeNull("the game made it");
+        scene.FindPlacedAbove(knot, Straylight.Framework.Entities.Entity.None).Should().BeSameAs(bell);
+        scene.FindPlacedAbove(knot, shown).Should().BeSameAs(bell);
+        scene.FindPlacedAbove(knot, clapper).Should().BeNull("the bell is above the last it looks at");
+        scene.FindPlacedAbove(loose, Straylight.Framework.Entities.Entity.None).Should().BeNull();
+    }
+
+    [Fact]
     public void GreyboxsShapesAreEachASolidTheGameReads()
     {
         EditorScene scene = _builder.Open(Yard, Bell);

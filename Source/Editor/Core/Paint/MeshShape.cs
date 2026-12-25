@@ -106,6 +106,18 @@ public sealed class MeshShape
         return Mesh.Positions[Mesh.Indices[index]];
     }
 
+    /// <summary>The number of the part a triangle is of.</summary>
+    public int GetPart(int triangle)
+    {
+        int part = 0;
+        while (Mesh.Starts[part + 1] <= triangle)
+        {
+            part++;
+        }
+
+        return Mesh.Parts[part];
+    }
+
     /// <summary>The way the mesh faces at a place of a triangle, between its corners' normals; not of length 1.</summary>
     public Vector3 GetNormal(int triangle, Vector3 place)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -8,6 +9,7 @@ using Avalonia.Controls.Primitives;
 
 using Straylight.Editor.Controls;
 using Straylight.Editor.Core.Paint;
+using Straylight.Editor.Inspector;
 using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests.Viewports;
@@ -18,6 +20,7 @@ public sealed class PaintToolsViewTests
     private const string Stone = ViewportViewModelPaintTestsBuilder.Stone;
     private const string Plaster = "Engine/Rendering/Materials/Plaster.slmat";
     private const string Wall = "{ \"id\": \"0000000000000001\", \"name\": \"Wall\", \"transform\": { \"position\": [0, 0, -0.25] }, \"solid\": { \"box\": [6, 4, 0.5] }, \"coat\": { \"layers\": [\"" + Brick + "\", \"" + Stone + "\"] } }";
+    private const string Spot = "{ \"id\": \"0000000000000005\", \"name\": \"Spot\", \"transform\": { \"position\": [1, 1, 0] }, \"volume\": { \"size\": [0.5, 0.5, 0.2] }, \"decal\": { \"material\": \"" + Stone + "\", \"opacity\": 0.8 } }";
     private const string Post = "{ \"id\": \"0000000000000003\", \"name\": \"Post\", \"transform\": { \"position\": [2, 0, 1] }, \"solid\": { \"box\": [0.3, 3, 0.3] }, \"coat\": { \"layers\": [\"" + Plaster + "\"] } }";
 
     [Fact]
@@ -42,6 +45,12 @@ public sealed class PaintToolsViewTests
     public async Task WithNoToolInHandItSaysWhatToDo()
     {
         await HeadlessEditor.Session.Dispatch(CheckSelect, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task WithTheDecalToolItHasTheDecalsAndHowTheNextOneLies()
+    {
+        await HeadlessEditor.Session.Dispatch(CheckDecal, CancellationToken.None);
     }
 
     private static void CheckTiles()
@@ -112,6 +121,51 @@ public sealed class PaintToolsViewTests
         canGoHigher.Should().BeTrue();
         canGoLower.Should().BeFalse();
         after.Should().Equal("Brick", "2", "Stone", "1");
+    }
+
+    private static void CheckDecal()
+    {
+        using PaintToolsViewTestsBuilder builder = new PaintToolsViewTestsBuilder();
+        Window window = builder.Show(Wall + ", " + Spot, "Spot");
+        DecalToolSettings settings = builder.Decals;
+
+        builder.TakeDecalTool();
+        builder.Update();
+        SideRail rail = builder.FindAll<SideRail>(null)[0];
+        List<PanelCard> cards = builder.FindAll<PanelCard>(null);
+        List<string> texts = builder.ReadTexts(window);
+        List<DragNumberBox> numbers = builder.FindAll<DragNumberBox>(null);
+        ToggleButton turns = builder.FindAll<ToggleButton>("Random turn")[0];
+        string[] shown = numbers.Select(number => number.Text + " " + number.Unit).ToArray();
+        string summary = settings.Summary;
+        numbers[0].Value = 1.25;
+        builder.Click(turns);
+        cards[1].IsExpanded = false;
+        window.UpdateLayout();
+
+        rail.Items.Should().Equal(PaintTabType.Decal, PaintTabType.Layers);
+        rail.SelectedItem.Should().Be(PaintTabType.Decal);
+        cards.Select(card => card.Header).Should().Equal("Decal", "Place");
+        builder.FindAll<ToggleButton>("Stone")[0].IsChecked.Should().BeTrue("it was selected as the tool was taken");
+        texts.Should().ContainInOrder("Decal", "Stone", "Other", "Place", "Width", "Turn", "Depth", "Opacity", "Random turn");
+        texts.Should().NotContain(summary, "that is for the card when it is folded");
+        summary.Should().Be("0.5 m, 0°");
+        shown.Should().Equal("0.50 m", "0 °", "0.20 m", "80 %");
+        settings.Width.Should().Be(1.25);
+        settings.TurnsAtRandom.Should().BeTrue();
+        builder.ReadTexts(cards[1]).Should().Equal("Place", settings.Summary);
+        settings.Summary.Should().StartWith("1.25 m, ");
+
+        rail.SelectedIndex = 1;
+        window.UpdateLayout();
+        builder.Viewport.PaintTools.Tab.Should().Be(PaintTabType.Layers);
+        builder.FindAll<PanelCard>(null)[0].Header.Should().Be("Layers");
+
+        builder.Viewport.Paint.Choose(builder.Viewport.Tools.Paint.Groups[0].Tools[0]);
+        window.UpdateLayout();
+        rail.Items.Should().Equal(PaintTabType.Brush, PaintTabType.Layers);
+        rail.SelectedItem.Should().Be(PaintTabType.Brush);
+        builder.FindAll<PanelCard>(null)[0].Header.Should().Be("Brush");
     }
 
     private static void CheckSelect()

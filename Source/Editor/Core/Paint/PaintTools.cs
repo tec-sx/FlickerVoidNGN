@@ -5,12 +5,14 @@ using Straylight.Editor.Core.Viewports;
 
 namespace Straylight.Editor.Core.Paint;
 
-/// <summary>What the Paint mode has: the brushes of the painted layers, and the rows whose edits show at once.</summary>
+/// <summary>What the Paint mode has: the brushes of the painted layers, the decals, and the rows whose edits show at once.</summary>
 public static class PaintTools
 {
     public const string DecalKind = "decal";
 
     public const string LayersGroup = "Layers";
+
+    public const string DecalGroup = "Decal";
 
     public static void Register(EditorTools tools)
     {
@@ -24,6 +26,9 @@ public static class PaintTools
             new CoatTool(settings, tools.Bindings, CoatToolType.Smooth, nameof(LucideIcons.GroundSmooth), new KeyChord(ViewportKey.S)),
         };
         tools.Paint.AddGroup(LayersGroup, 10, brushes, nameof(LucideIcons.Brush));
+        DecalToolSettings decals = new DecalToolSettings();
+        ModeTool[] lays = new ModeTool[] { new DecalTool(decals, tools.Bindings) };
+        tools.Paint.AddGroup(DecalGroup, 20, lays);
     }
 
     /// <summary>What the brushes of the layers have in hand, which is one for all of them.</summary>

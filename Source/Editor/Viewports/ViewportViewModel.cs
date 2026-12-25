@@ -313,6 +313,11 @@ public sealed partial class ViewportViewModel : ObservableObject
 
         Creation?.Advance(in input, seconds);
         Mode.Update();
+        if (IsPaint)
+        {
+            PaintTools.Follow();
+        }
+
         Notice.Advance();
     }
 
@@ -338,6 +343,7 @@ public sealed partial class ViewportViewModel : ObservableObject
         CameraGizmo.EndDrag();
         ArmHandle.EndDrag();
         ReleaseSight();
+        CoverTools();
         Notice.Stop();
         Scene.ShowChanges();
         Scene.View.Play();

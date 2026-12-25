@@ -118,6 +118,11 @@ public abstract partial class PaintPalette : ObservableObject
 
     protected abstract TilePicture? Draw(PaintPreview preview, PaintTile tile);
 
+    /// <summary>Another material was taken in hand, by its tile or the picker.</summary>
+    protected virtual void Taken()
+    {
+    }
+
     /// <summary>Adds the material's tile, with the number of its layer or 0, unless it is there already.</summary>
     protected void Add(List<PaintTile> tiles, string material, int number)
     {
@@ -158,6 +163,7 @@ public abstract partial class PaintPalette : ObservableObject
     {
         MarkOld();
         MarkChosen();
+        Taken();
         _mode?.Notify();
     }
 

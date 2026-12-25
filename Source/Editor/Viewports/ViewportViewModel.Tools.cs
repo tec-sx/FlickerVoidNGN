@@ -222,6 +222,16 @@ public sealed partial class ViewportViewModel
         return id is ViewportBindings.Grab or ViewportBindings.Turn or ViewportBindings.Resize or ViewportBindings.Delete or ViewportBindings.DeleteSecond;
     }
 
+    /// <summary>The game is played or another editor shows in it: a tool in hand takes what it shows out of it.</summary>
+    private void CoverTools()
+    {
+        ToolMode? mode = Mode as ToolMode;
+        if (mode is not null)
+        {
+            mode.Cover();
+        }
+    }
+
     private void NotifyTools()
     {
         ToolMode? mode = ToolMode;

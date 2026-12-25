@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 
 using Straylight.Editor.Core.Paint;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests.Viewports;
@@ -29,6 +30,16 @@ internal sealed class PaintToolsViewTestsBuilder : IDisposable
         get { return _builder.Settings; }
     }
 
+    public DecalToolSettings Decals
+    {
+        get { return DecalTool.Settings; }
+    }
+
+    private DecalTool DecalTool
+    {
+        get { return (DecalTool)Viewport.Tools.Paint.Groups[1].Tools[0]; }
+    }
+
     /// <summary>The view with the entities, one of them selected, and its panel in a window.</summary>
     public Window Show(string entities, string selected)
     {
@@ -44,6 +55,11 @@ internal sealed class PaintToolsViewTestsBuilder : IDisposable
         _window.Show();
         _window.UpdateLayout();
         return _window;
+    }
+
+    public void TakeDecalTool()
+    {
+        Viewport.TakeTool(ViewportModeType.Paint, DecalTool);
     }
 
     /// <summary>The next frame of the view, with the panel laid out after it.</summary>

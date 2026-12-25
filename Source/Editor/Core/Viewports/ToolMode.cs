@@ -390,6 +390,14 @@ public abstract class ToolMode : IViewportMode
         }
     }
 
+    /// <summary>Another editor opens over the mode or the game is played: a press ends, and what the tool shows under the pointer goes until that is back.</summary>
+    public void Cover()
+    {
+        PointerReleased();
+        PointerLeft();
+        Update();
+    }
+
     /// <summary>Finds what is under the pointer again, as the camera may have moved, and lets the tool work.</summary>
     public void Update()
     {

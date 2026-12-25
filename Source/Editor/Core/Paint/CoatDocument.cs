@@ -91,7 +91,7 @@ public sealed class CoatDocument
         Entity worn = Coats.Find(look, RenderLayers.World);
         if (!worn.IsNone)
         {
-            SceneEntity? wearer = FindPlaced(worn);
+            SceneEntity? wearer = _scene.FindPlaced(worn);
             if (wearer is null)
             {
                 problem = Tell(look, " is painted in its template: open the template to change its paint.");
@@ -105,7 +105,7 @@ public sealed class CoatDocument
         Entity above = look;
         while (!above.IsNone)
         {
-            SceneEntity? placed = FindPlaced(above);
+            SceneEntity? placed = _scene.FindPlaced(above);
             if (placed is not null && _scene.Selection.Contains(placed))
             {
                 return placed;
@@ -161,7 +161,7 @@ public sealed class CoatDocument
     {
         Entity entity = FindEntity(thing);
         Entity worn = entity.IsNone ? entity : Coats.Find(entity, RenderLayers.World);
-        SceneEntity? wearer = worn.IsNone ? null : FindPlaced(worn);
+        SceneEntity? wearer = worn.IsNone ? null : _scene.FindPlaced(worn);
         return wearer is null ? thing : wearer;
     }
 
@@ -527,28 +527,11 @@ public sealed class CoatDocument
         _scene.History.EndGroup();
     }
 
-    private SceneEntity? FindPlaced(Entity entity)
-    {
-        EntityId id = Game.Names.GetId(entity);
-        return id.IsNone ? null : _scene.FindById(id.ToString());
-    }
-
     // Of the nearest thing the scene has that a look hangs under, by its name.
     private string Tell(Entity look, string problem)
     {
-        Entity above = look;
-        while (!above.IsNone)
-        {
-            SceneEntity? placed = FindPlaced(above);
-            if (placed is not null)
-            {
-                return placed.Name + problem;
-            }
-
-            above = Game.Transforms.GetParent(above);
-        }
-
-        return "The game made this itself: paint is kept for what is in the scene.";
+        SceneEntity? placed = _scene.FindPlacedAbove(look, Entity.None);
+        return placed is null ? "The game made this itself: paint is kept for what is in the scene." : placed.Name + problem;
     }
 
     // The thing's own row, or the one its template gives it as the game writes it.

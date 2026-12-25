@@ -5,6 +5,7 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Paint;
+using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
 
 using Entity = Straylight.Editor.Game.SceneEntity;
@@ -45,6 +46,74 @@ public sealed class PaintToolsViewModelTests : IDisposable
         _builder.Press(ViewportKey.Escape);
         panel.Title.Should().Be("Select");
         panel.Panel.Should().BeNull();
+    }
+
+    [Fact]
+    public void ItsFirstTabIsTheToolsKindsAndComesUpWithIt()
+    {
+        ViewportViewModel viewport = _builder.Build();
+        PaintToolsViewModel panel = viewport.PaintTools;
+        DecalTool decal = FindDecalTool(viewport);
+
+        panel.Tab = PaintTabType.Layers;
+        _builder.Press(ViewportKey.E);
+        PaintTabType erasing = panel.Tab;
+        _builder.Press(ViewportKey.D);
+
+        erasing.Should().Be(PaintTabType.Layers, "another brush has the same cards");
+        panel.Title.Should().Be("Decal");
+        panel.Icon.Should().Be("Stamp");
+        panel.ShowsBrush.Should().BeFalse();
+        panel.Panel.Should().BeSameAs(decal.Settings);
+        panel.Tabs.Should().Equal(PaintTabType.Decal, PaintTabType.Layers);
+        panel.Tab.Should().Be(PaintTabType.Decal);
+        panel.IsToolTab.Should().BeTrue();
+
+        _builder.Press(ViewportKey.Escape);
+        panel.Tabs.Should().Equal(PaintTabType.Decal, PaintTabType.Layers);
+        panel.Panel.Should().BeNull();
+
+        _builder.Press(ViewportKey.P);
+        panel.Tabs.Should().Equal(PaintTabType.Brush, PaintTabType.Layers);
+        panel.Tab.Should().Be(PaintTabType.Brush);
+    }
+
+    [Fact]
+    public void ItsLayersFollowWhatIsSelectedWhateverIsInHand()
+    {
+        ViewportViewModel viewport = _builder.Build(Painted + ", " + Post);
+        PaintToolsViewModel panel = viewport.PaintTools;
+        viewport.Selection.Select(_builder.Find("Wall"));
+        _builder.Update();
+
+        viewport.TakeTool(ViewportModeType.Paint, FindDecalTool(viewport));
+        panel.Tab = PaintTabType.Layers;
+        viewport.Selection.Select(_builder.Find("Post"));
+        _builder.Update();
+        string[] withDecal = List();
+        viewport.TakeTool(ViewportModeType.Paint, null);
+        viewport.Selection.Select(_builder.Find("Wall"));
+        _builder.Update();
+
+        withDecal.Should().Equal("2 Stone", "1 Plaster");
+        List().Should().Equal("2 Stone", "1 Brick");
+        panel.HasLayers.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ItsLayersAreThereWithNoBrushTakenYet()
+    {
+        using ViewportViewModelGreyboxTestsBuilder builder = new ViewportViewModelGreyboxTestsBuilder();
+        ViewportViewModel viewport = builder.Build(Painted);
+        PaintToolsViewModel panel = viewport.PaintTools;
+
+        viewport.TakeTool(ViewportModeType.Paint, FindDecalTool(viewport));
+        viewport.Selection.Select(viewport.Scene.Find("Wall"));
+        panel.Tab = PaintTabType.Layers;
+        viewport.Update(new ViewportInput(), 1f / 60, 600);
+
+        panel.Tabs.Should().Equal(PaintTabType.Decal, PaintTabType.Layers);
+        panel.Settings.Layers.Should().HaveCount(2);
     }
 
     [Fact]
@@ -221,6 +290,11 @@ public sealed class PaintToolsViewModelTests : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    private static DecalTool FindDecalTool(ViewportViewModel viewport)
+    {
+        return (DecalTool)viewport.Tools.Paint.Groups[1].Tools[0];
     }
 
     private string Describe()

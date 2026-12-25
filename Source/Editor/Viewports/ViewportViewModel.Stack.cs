@@ -67,6 +67,7 @@ public sealed partial class ViewportViewModel
     private void PushMode(IViewportMode mode, bool covers)
     {
         IViewportMode hidden = Mode;
+        CoverTools();
         hidden.PointerReleased();
         ViewportLayer layer = new ViewportLayer(hidden, covers);
         if (covers)

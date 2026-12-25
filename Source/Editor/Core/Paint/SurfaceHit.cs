@@ -17,6 +17,9 @@ public struct SurfaceHit
 
     public float Distance;
 
+    /// <summary>The number of the mesh's part it met, by which its look has a material each.</summary>
+    public int Part;
+
     /// <summary>It met the terrain.</summary>
     public bool IsGround;
 }

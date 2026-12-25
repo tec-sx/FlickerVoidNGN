@@ -4,5 +4,6 @@ namespace Straylight.Editor.Viewports;
 public enum PaintTabType
 {
     Brush,
+    Decal,
     Layers,
 }

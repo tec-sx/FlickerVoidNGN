@@ -119,13 +119,7 @@ public sealed class PaintPreview : IDisposable
         StraylightGame game = editor!.Game;
         Entity wall = BuildWall(game, under);
         game.Graphics!.SetLayer(wall, Layer);
-        float height = width;
-        Texture? texture = game.Engine.Graphics!.Materials.GetTexture(material, "texture");
-        if (texture is not null)
-        {
-            height = width * texture.Height / texture.Width;
-        }
-
+        float height = FindHeight(game, material, width);
         Entity decal = game.Entities.Create();
         Transform place = Transform.Identity;
         place.Position = Middle;
@@ -138,6 +132,13 @@ public sealed class PaintPreview : IDisposable
         game.Entities.Destroy(decal);
         game.Entities.Destroy(wall);
         return picture;
+    }
+
+    /// <summary>How high a decal of a material is that is so many metres wide: as its picture is, a square without one.</summary>
+    public static float FindHeight(StraylightGame game, Material material, float width)
+    {
+        Texture? texture = game.Engine.Graphics!.Materials.GetTexture(material, "texture");
+        return texture is null ? width : width * texture.Height / texture.Width;
     }
 
     public void Dispose()
