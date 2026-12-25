@@ -654,7 +654,7 @@ public sealed unsafe class CommandList : IDisposable
     /// Fills every mip level below the top one by blitting from the level above with linear filtering. Every level must be in
     /// CopyDestination, as after copying the top level in, and they stay there.
     /// </summary>
-    internal void FillMipLevels(GpuTexture texture)
+    public void FillMipLevels(GpuTexture texture)
     {
         TextureDescription description = texture.Description;
         for (int level = 1; level < description.MipLevels; level++)

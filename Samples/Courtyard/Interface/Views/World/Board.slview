@@ -1,0 +1,14 @@
+<!-- The board that stands in the yard: how often the bell rang, and a switch for the lantern. -->
+<Column class="board" model="BoardModel">
+  <Row class="top">
+    <Text class="heading name" text="@World.Board.Title" />
+    <Box class="lamp" class.lit="{IsLit}" />
+  </Row>
+  <Row class="counts">
+    <Column class="count"><Text class="label" text="@World.Board.Rings" /><Text class="number" text="{Rings}" /></Column>
+    <Button class="switch" class.lit="{IsLit}" press="{Switch}">
+      <Icon class="sign" name="Lantern" />
+      <Text class="section" text="@World.Board.Lantern" />
+    </Button>
+  </Row>
+</Column>

@@ -8,6 +8,7 @@ using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Input;
 
@@ -21,6 +22,12 @@ public sealed class Pointer
     private const int MouseButtons = 8;
 
     private readonly InputManager _input;
+    // How far each step through a thing the pointer passes goes, as a ray that starts inside a body meets it at once, and the most
+    // steps it takes before it gives up.
+    private const float PassStep = 0.05f;
+    private const int MostSteps = 64;
+
+    private readonly TagTable _tags;
     private readonly PhysicsManager? _physics;
     private readonly DirectionManager? _direction;
     private int _width;
@@ -35,15 +42,19 @@ public sealed class Pointer
     /// <summary>The bodies and areas <see cref="Hovered"/> finds: the solid ones, until the game says otherwise.</summary>
     public LayerMask HoverLayers;
 
+    /// <summary>The pointer passes through what carries this tag, such as a room's walls on the camera's side; none stops at everything.</summary>
+    public Tag Through;
+
     /// <summary>How it looks over the world, the arrow until the game says otherwise, such as over a door.</summary>
     public CursorShape Shape;
 
     /// <summary>How it looks over the interface, which keeps it as the control under the pointer asks.</summary>
     public CursorShape InterfaceShape;
 
-    internal Pointer(InputManager input, PhysicsManager? physics, DirectionManager? direction)
+    internal Pointer(InputManager input, TagTable tags, PhysicsManager? physics, DirectionManager? direction)
     {
         _input = input;
+        _tags = tags;
         _physics = physics;
         _direction = direction;
         _width = 1280;
@@ -243,7 +254,7 @@ public sealed class Pointer
         return true;
     }
 
-    /// <summary>The first body or area under the pointer on the layers, out to the camera's far plane; casts each time it is asked.</summary>
+    /// <summary>The first body or area under the pointer on the layers it doesn't pass through, out to the camera's far plane; casts each time it is asked.</summary>
     public bool Pick(LayerMask layers, out RayHit hit)
     {
         hit = default;
@@ -253,8 +264,40 @@ public sealed class Pointer
             return false;
         }
 
-        _casts++;
-        return _physics.Raycast(in ray, _direction!.Picture.Projection.FarPlane, layers, out hit);
+        return Pick(ray, layers, out hit);
+    }
+
+    /// <summary>The first body or area along a ray of <see cref="TryGetRay(Vector2, out Ray)"/>, as <see cref="Pick(LayerMask, out RayHit)"/> finds it.</summary>
+    public bool Pick(in Ray ray, LayerMask layers, out RayHit hit)
+    {
+        hit = default;
+        if (_physics is null || _direction is null)
+        {
+            return false;
+        }
+
+        float reach = _direction.Picture.Projection.FarPlane;
+        float gone = 0;
+        for (int step = 0; step < MostSteps && gone < reach; step++)
+        {
+            _casts++;
+            Ray rest = new Ray(ray.Origin + (ray.Direction * gone), ray.Direction);
+            if (!_physics.Raycast(in rest, reach - gone, layers, out hit))
+            {
+                return false;
+            }
+
+            hit.Distance += gone;
+            if (Through.IsNone || !_tags.Has(hit.Entity, Through))
+            {
+                return true;
+            }
+
+            gone = hit.Distance + PassStep;
+        }
+
+        hit = default;
+        return false;
     }
 
     internal void Advance()

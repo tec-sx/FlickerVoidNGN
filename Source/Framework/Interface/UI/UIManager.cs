@@ -25,6 +25,7 @@ using Straylight.Framework.UI.Drawing;
 using Straylight.Framework.UI.Markers;
 using Straylight.Framework.UI.Menus;
 using Straylight.Framework.UI.Notes;
+using Straylight.Framework.UI.Screens;
 using Straylight.Framework.UI.Stages;
 
 namespace Straylight.Framework.UI;
@@ -49,6 +50,9 @@ public sealed class UIManager : IDisposable
     public readonly NoteQueue Notes;
     public readonly WorldMarkers Markers;
     public readonly MenuStack Menus;
+
+    /// <summary>The views on surfaces in the world.</summary>
+    public readonly WorldScreens Screens;
     public readonly StageList Stages;
 
     /// <summary>The size the views are laid out for: the screen shows it scaled by the smaller of its width and height over it.</summary>
@@ -124,9 +128,11 @@ public sealed class UIManager : IDisposable
         Markers = new WorldMarkers(Screen, actions.Pointer, transforms);
         Menus = new MenuStack(Screen, Views.Problems, actions);
         Stages = new StageList(entities, scenes, kinds, transforms, animation, lighting, render, sampler, direction, log);
+        Screens = new WorldScreens(Views, entities, transforms, actions.Pointer, render, graphics);
+        kinds.Register(new ScreenKind(Screens));
         if (render is not null && graphics is not null)
         {
-            _pass = new UIPass(graphics, resources, render.MainView.Renderer.ColorFormat, Screen, outlines, Stages);
+            _pass = new UIPass(graphics, resources, render.MainView.Renderer.ColorFormat, Screen, outlines, Stages, Screens);
             render.AddOverlay(_pass);
         }
 
@@ -137,6 +143,7 @@ public sealed class UIManager : IDisposable
     public static void LeaveOut(ComponentKinds kinds)
     {
         kinds.LeaveOut(TurntableKind.Key);
+        kinds.LeaveOut(ScreenKind.Key);
     }
 
     /// <summary>Whether the pointer was over a view, or holds something of one, when the devices were last read.</summary>
@@ -172,10 +179,10 @@ public sealed class UIManager : IDisposable
         }
 
         _point = _input.MousePosition;
-        Screen.MovePointer(_point);
+        MovePointer(_point);
 
         // Told as it changes, so another interface over the game (a debug page) can tell the actions its own.
-        bool isOver = Screen.IsPointerOver;
+        bool isOver = Screen.IsPointerOver || Screens.IsPointerOver;
         if (isOver != _isToldOver)
         {
             _actions.Pointer.TellOver(isOver);
@@ -202,6 +209,7 @@ public sealed class UIManager : IDisposable
         {
             _culture = _texts.Culture;
             Screen.Refresh();
+            Screens.Refresh();
         }
 
         Resize();
@@ -210,6 +218,7 @@ public sealed class UIManager : IDisposable
         Markers.Update();
         Stages.Update(seconds);
         Screen.Update(seconds);
+        Screens.Update(seconds);
         TellProblems();
         Statistics.Reloaded = _saved.Count;
         Statistics.Views = Screen.Views.Count;
@@ -217,6 +226,9 @@ public sealed class UIManager : IDisposable
         Statistics.MarkersMoved = Markers.Moved;
         Statistics.Stages = Stages.Count;
         Statistics.StagesShown = Stages.Shown;
+        Statistics.Screens = Screens.Count;
+        Statistics.ScreensUpdated = Screens.Updated;
+        Statistics.ScreensDrawn = Screens.Drawn;
         Statistics.Problems = Views.Problems.Messages.Count;
         if (_pass is not null)
         {
@@ -228,10 +240,11 @@ public sealed class UIManager : IDisposable
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
 
-    /// <summary>Takes off the markers of the things destroyed.</summary>
+    /// <summary>Takes off the markers and the screens of the things destroyed.</summary>
     public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         Markers.RemoveDestroyed(destroyed);
+        Screens.RemoveDestroyed(destroyed);
     }
 
     /// <summary>Whether the views are drawn: there is a main view to lay them over.</summary>
@@ -271,6 +284,7 @@ public sealed class UIManager : IDisposable
             _pass.Dispose();
         }
 
+        Screens.Dispose();
         Stages.Dispose();
         if (_pictures is not null)
         {
@@ -291,28 +305,39 @@ public sealed class UIManager : IDisposable
             case InputEventType.ButtonDown:
                 if ((MouseButton)item.Code == MouseButton.Left)
                 {
-                    Screen.MovePointer(point);
+                    MovePointer(point);
                     Screen.PressPointer();
+                    Screens.PressPointer();
                 }
 
                 break;
             case InputEventType.ButtonUp:
                 if ((MouseButton)item.Code == MouseButton.Left)
                 {
-                    Screen.MovePointer(point);
+                    MovePointer(point);
                     Screen.ReleasePointer();
+                    Screens.ReleasePointer();
                 }
 
                 break;
             case InputEventType.Scrolled:
-                Screen.MovePointer(point);
+                MovePointer(point);
                 Screen.TurnWheel(item.X);
+                Screens.TurnWheel(item.X);
                 break;
             case InputEventType.FocusLost:
                 // What was held is let go away from everything, so nothing is pressed by it.
                 Screen.LeavePointer();
+                Screens.LeavePointer();
                 break;
         }
+    }
+
+    // What lies over the picture comes before what stands in it.
+    private void MovePointer(Vector2 point)
+    {
+        Screen.MovePointer(point);
+        Screens.MovePointer(point, Screen.IsPointerOver);
     }
 
     private void Resize()

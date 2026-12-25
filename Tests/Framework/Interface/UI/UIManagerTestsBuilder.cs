@@ -33,6 +33,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
     private bool _interface = true;
     private bool _problemsExpected;
     private string? _scene;
+    private string? _tags;
     private string _map = Map;
     private Game? _game;
 
@@ -69,6 +70,14 @@ public sealed class UIManagerTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>A tag the game declares, for its scene's entities to carry.</summary>
+    public UIManagerTestsBuilder WithTag(string tag)
+    {
+        Files.Add("Tags.sltags", "{ \"tags\": [ \"" + tag + "\" ] }");
+        _tags = "Tags.sltags";
+        return this;
+    }
+
     /// <summary>The scene the game starts in.</summary>
     public UIManagerTestsBuilder WithScene(string json)
     {
@@ -97,6 +106,7 @@ public sealed class UIManagerTestsBuilder : IDisposable
         options.InputMap = MapPath;
         options.Seed = 5;
         options.StartScene = _scene;
+        options.TagsFile = _tags;
         _game = Game.Create(options);
         if (_game.UI is not null)
         {

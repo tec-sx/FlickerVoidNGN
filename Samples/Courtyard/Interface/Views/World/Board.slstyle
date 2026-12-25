@@ -1,0 +1,12 @@
+.board { fill: linear(180, #10151F, #070A10); line: 3 $cool 60%; padding: 26 30; gap: 20; ripple: 6 $cool 45% 0.9s; }
+.top { items: left center; justify: between; }
+.name { font-size: 46; color: $cool; glow: 14 $cool 60%; glitch: 9 7 4 every 4s; }
+.lamp { size: 18; corners: round 9; line: 2 $faint; transition: 0.2s; &.lit { fill: $accent; line: 2 $accent-lit; glow: 14 $accent; } }
+.counts { height: fill; gap: 26; items: stretch; }
+.count { width: fill; gap: 2; }
+.label { font-size: 21; letter-spacing: 60; color: $tint 80%; }
+.number { font-weight: 600; font-size: 76; }
+.switch { layout: row; width: 230; gap: 14; items: center; justify: center; fill: #FFFFFF10; line: 2 $rule; corners: cut 12 0 12 0; transition: 0.15s;
+  &:hover { fill: $hover; line: 2 $cool; } &.lit { line: 2 $accent; color: $accent-lit; } }
+.switch .section { font-size: 26; letter-spacing: 60; }
+.sign { size: 44; }

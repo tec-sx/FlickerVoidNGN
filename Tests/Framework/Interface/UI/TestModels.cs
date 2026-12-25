@@ -20,6 +20,14 @@ public sealed partial class RingModel : ViewModel
     }
 }
 
+/// <summary>What the terminal in the world's tests rings.</summary>
+public sealed partial class TerminalModel : ViewModel
+{
+    public int Rings;
+
+    public void Ring() => Rings++;
+}
+
 /// <summary>Buttons under each other, each counting its presses.</summary>
 public sealed partial class ButtonsModel : ViewModel
 {

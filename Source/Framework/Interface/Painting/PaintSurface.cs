@@ -39,6 +39,9 @@ public sealed class PaintSurface : IDisposable
         }
     }
 
+    /// <summary>Whether the last <see cref="Draw"/> drew anything, so the texture is another picture than before.</summary>
+    public bool Drew { get; private set; }
+
     /// <summary>Whether the last <see cref="Draw"/> drew all of the list again.</summary>
     public bool Redrew { get; private set; }
 
@@ -53,6 +56,7 @@ public sealed class PaintSurface : IDisposable
         width = _texture!.Description.Width;
         height = _texture.Description.Height;
         Redrew = isResized || list.Version != _version;
+        Drew = true;
         PaintArea area = new PaintArea(0, 0, width, height);
         LoadAction load = LoadAction.Clear;
         if (!Redrew)
@@ -63,6 +67,7 @@ public sealed class PaintSurface : IDisposable
             load = LoadAction.Load;
             if (area.IsNone)
             {
+                Drew = false;
                 return _texture;
             }
         }

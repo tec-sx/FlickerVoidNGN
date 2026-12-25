@@ -33,6 +33,9 @@ public static class CourtyardTexts
     public static readonly LocalizedText Active = new LocalizedText("Interface.Journal.Active", "GOING ON", "A quest that goes on.");
     public static readonly LocalizedText Completed = new LocalizedText("Interface.Journal.Completed", "DONE", "A quest completed.");
     public static readonly LocalizedText Failed = new LocalizedText("Interface.Journal.Failed", "FAILED", "A quest failed.");
+    public static readonly LocalizedText BoardTitle = new LocalizedText("World.Board.Title", "The Yard", "On top of the board in the yard.");
+    public static readonly LocalizedText BoardRings = new LocalizedText("World.Board.Rings", "THE BELL RANG", "Over how often it did, on the board in the yard.");
+    public static readonly LocalizedText BoardLantern = new LocalizedText("World.Board.Lantern", "LANTERN", "On the switch of the lantern, on the board in the yard.");
     public static readonly LocalizedText Continue = new LocalizedText("Interface.Talk.Continue", "Continue", "The key hint that goes on from a line.");
     public static readonly LocalizedText Leave = new LocalizedText("Interface.Talk.Leave", "Leave", "The key hint that leaves a conversation.");
 
@@ -71,6 +74,7 @@ public static class CourtyardTexts
     private static readonly LocalizedText[] Named = new LocalizedText[]
     {
         Weight, Money, Chosen, ItemWeight, Worth, Does, Drop, Use, NoMap, Place, Tracked, Away, Track, North, Quests,
+        BoardTitle, BoardRings, BoardLantern,
     };
 
     public static void Declare(TextManager texts)

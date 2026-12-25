@@ -1,0 +1,5 @@
+<!-- A terminal's picture: dark, a red half on its left, and a button at the right bottom that rings. -->
+<Box model="TerminalModel" fill="#101010">
+  <Box width="100" fill="#FF0000" align="left stretch"/>
+  <Button id="ring" size="80 40" fill="#00FF00" align="right bottom" press="{Ring}"/>
+</Box>

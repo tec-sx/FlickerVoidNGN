@@ -19,6 +19,7 @@ public sealed class InterfaceWindow : TextWindow
         ref readonly UIStatistics statistics = ref _ui.Statistics;
         line.Add("Views ").Add(statistics.Views).Add(", markers ").Add(statistics.Markers).Add(", moved ").Add(statistics.MarkersMoved).End();
         line.Add("Stages ").Add(statistics.Stages).Add(", shown ").Add(statistics.StagesShown).End();
+        line.Add("Screens in the world ").Add(statistics.Screens).Add(", seen ").Add(statistics.ScreensUpdated).Add(", drawn again ").Add(statistics.ScreensDrawn).End();
         line.Add("Update ").Add(statistics.UpdateMilliseconds, "0.00").Add(" ms").End();
         line.Add("Drawn again in ").Add(statistics.Redrawn).Add(" of ").Add(statistics.Drawn).Add(" frames, the last in ").Add(statistics.DrawMilliseconds, "0.00").Add(" ms").End();
         line.Add("Problems with its views and models ").Add(statistics.Problems).End();

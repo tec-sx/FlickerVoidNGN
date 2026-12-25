@@ -18,6 +18,11 @@ public struct UIStatistics
     /// <summary>Stages on the screen.</summary>
     public int StagesShown;
 
+    /// <summary>Screens in the world, those of them brought up to date this frame, as they were seen, and those drawn again in the last.</summary>
+    public int Screens;
+    public int ScreensUpdated;
+    public int ScreensDrawn;
+
     /// <summary>Views, styles and pictures saved and read again this frame.</summary>
     public int Reloaded;
 

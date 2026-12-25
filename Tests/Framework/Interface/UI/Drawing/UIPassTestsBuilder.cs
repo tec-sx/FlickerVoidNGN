@@ -23,6 +23,7 @@ public sealed class UIPassTestsBuilder : IDisposable
     public const int Size = 64;
 
     private Game? _game;
+    private string? _scene;
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(64, 8192);
 
@@ -45,6 +46,14 @@ public sealed class UIPassTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>The scene the game starts in, seen by its first camera.</summary>
+    public UIPassTestsBuilder WithScene(string json)
+    {
+        Files.Add("Start.slscene", json);
+        _scene = "Start.slscene";
+        return this;
+    }
+
     public Game Build()
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
@@ -59,6 +68,7 @@ public sealed class UIPassTestsBuilder : IDisposable
         graphics.Device.Validation = true;
         graphics.VSync = false;
         options.Engine.Graphics = graphics;
+        options.StartScene = _scene;
         options.MainView = new RenderViewDescription(Size, Size, RenderLayers.World);
         try
         {

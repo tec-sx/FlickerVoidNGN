@@ -5,6 +5,7 @@ using Straylight.Framework.Direction;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Physics;
 using Straylight.Framework.Physics.Layers;
+using Straylight.Framework.Rules;
 
 namespace Straylight.Framework.Input.Tests;
 
@@ -80,6 +81,24 @@ public sealed class PointerTests : IDisposable
         _builder.Frame();
         _builder.Input.Pointer.TryGetRay(out Ray _).Should().BeFalse();
         _builder.Input.Pointer.Hovered.IsNone.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ThePointerPassesWhatCarriesItsTag()
+    {
+        Build("00000000000000c1");
+        _builder.Point(75, 50);
+        _builder.Frame();
+        Tag through = _builder.Game.Tags.Declare("Pointer.Through");
+        _builder.Game.EntityTags.Grant(Find("0000000000000002"), through);
+        _builder.Input.Pointer.Pick(LayerMask.Solids, out RayHit crate).Should().BeTrue();
+
+        _builder.Input.Pointer.Through = through;
+        _builder.Input.Pointer.Pick(LayerMask.Solids, out RayHit ground).Should().BeTrue();
+
+        crate.Entity.Should().Be(Find("0000000000000002"));
+        ground.Entity.Should().Be(Find("0000000000000001"));
+        ground.Distance.Should().BeApproximately(9.9f, 0.01f, "from the near plane");
     }
 
     [Fact]

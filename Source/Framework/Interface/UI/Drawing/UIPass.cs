@@ -10,6 +10,7 @@ using Straylight.Engine.Services.Time;
 using Straylight.Framework.Elements;
 using Straylight.Framework.Painting;
 using Straylight.Framework.Painting.Outlines;
+using Straylight.Framework.UI.Screens;
 using Straylight.Framework.UI.Stages;
 
 namespace Straylight.Framework.UI.Drawing;
@@ -29,18 +30,20 @@ internal sealed class UIPass : IRenderPass
     private readonly ViewScreen _screen;
     private readonly OutlineTable _outlines;
     private readonly StageList _stages;
+    private readonly WorldScreens _screens;
     private readonly TextureOverlay _overlay;
     private PaintRenderer? _renderer;
     private PaintSurface? _surface;
     private bool _disposed;
 
-    public UIPass(GraphicsManager graphics, ResourceManager resources, PixelFormat targetFormat, ViewScreen screen, OutlineTable outlines, StageList stages)
+    public UIPass(GraphicsManager graphics, ResourceManager resources, PixelFormat targetFormat, ViewScreen screen, OutlineTable outlines, StageList stages, WorldScreens screens)
     {
         _device = graphics.Device;
         _resources = resources;
         _screen = screen;
         _outlines = outlines;
         _stages = stages;
+        _screens = screens;
         _overlay = new TextureOverlay(graphics.Device, graphics.Shaders, targetFormat);
     }
 
@@ -75,14 +78,24 @@ internal sealed class UIPass : IRenderPass
         }
     }
 
-    /// <summary>Makes the pipeline that draws the interface as its first view comes, hidden or not: a game with none never waits for it.</summary>
+    /// <summary>
+    /// Makes the pipeline that draws the interface as its first view comes, hidden or not: a game with none never waits for it. Then
+    /// draws the screens in the world, which the passes to come show.
+    /// </summary>
     public void Prepare(RenderContext context)
     {
-        if (_surface == null && _screen.Views.Count > 0)
+        if (_surface == null && (_screen.Views.Count > 0 || _screens.Count > 0))
         {
             ShaderLibrary shaders = new ShaderLibrary(_resources, PaintRenderer.ContentFolder);
             _renderer = new PaintRenderer(_device, shaders, _outlines);
             _surface = new PaintSurface(_renderer, "Interface");
+        }
+
+        if (_screens.Count > 0)
+        {
+            context.Commands.BeginTimer("World screens");
+            _screens.Draw(context.Commands, _renderer!, context.FrameSlot);
+            context.Commands.EndTimer();
         }
     }
 

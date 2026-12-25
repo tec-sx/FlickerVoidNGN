@@ -217,6 +217,15 @@ public sealed class ViewScreen
         }
     }
 
+    /// <summary>Whether something pressed holds the pointer until it is let go, wherever it goes, such as a slider's thumb.</summary>
+    public bool IsPointerHeld
+    {
+        get
+        {
+            return Pointer.IsHeld;
+        }
+    }
+
     /// <summary>Whether a view stops the pointer at a point of the target.</summary>
     public bool IsOverView(Vector2 point)
     {

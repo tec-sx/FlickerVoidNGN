@@ -102,6 +102,52 @@
       }
     },
     {
+      "id": "0000000000000020",
+      "name": "Board",
+      "transform": {
+        "position": [
+          4.5,
+          0.5,
+          -4.5
+        ],
+        "rotation": [
+          0,
+          0.3827,
+          0,
+          0.9239
+        ]
+      },
+      "solid": {
+        "box": [
+          3.4,
+          2.1,
+          0.12
+        ],
+        "material": "Engine/Rendering/Materials/Wood.slmat"
+      }
+    },
+    {
+      "id": "0000000000000021",
+      "name": "Board Screen",
+      "parent": "0000000000000020",
+      "transform": {
+        "position": [
+          0,
+          1.05,
+          0.065
+        ]
+      },
+      "screen": {
+        "view": "World/Board.slview",
+        "size": [
+          3.2,
+          1.9
+        ],
+        "density": 150,
+        "pointer": true
+      }
+    },
+    {
       "id": "0000000000000009",
       "name": "Yard Sound",
       "sceneMusic": {

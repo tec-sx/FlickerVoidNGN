@@ -236,7 +236,7 @@ public sealed class Game : IDisposable
 
             if (options.Interface && Engine.Input is not null)
             {
-                Input = new ActionManager(Engine.Input, Tags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
+                Input = new ActionManager(Engine.Input, Tags, EntityTags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
                 Input.Pointer.SetScreen(options.MainView.Width, options.MainView.Height);
                 if (options.InputMap is not null)
                 {
