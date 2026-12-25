@@ -1,11 +1,12 @@
-// What is laid over a surface where it is drawn: the decals whose boxes hold it (DecalPass.cs), the topmost last. There is one way
-// for a painting to meet what lies beneath it, whatever laid it there: it hides the colour beneath or only stains it, fills the
-// relief beneath as far as its material flattens it, stands on it with its own, and takes the light as itself where it covers half
-// or more. Included with LAID defined, after SceneSurface.hlsl.
+// What is laid over a surface where it is drawn: the layers of its coat (CoatPass.cs), then the decals whose boxes hold it
+// (DecalPass.cs), the topmost last. There is one way for a painting to meet what lies beneath it, whatever laid it there: it hides
+// the colour beneath or only stains it, fills the relief beneath as far as its material flattens it, stands on it with its own, and
+// takes the light as itself where it covers half or more. Included with LAID defined, after SceneSurface.hlsl.
 
 #pragma once
 
 #include "Clusters.hlsl"
+#include "Coat.hlsl"
 #include "Decal.hlsl"
 
 // How much the shape of a settling layer's own relief breaks its edge.
@@ -21,28 +22,46 @@ static const float DecalFacingWhole = 0.25;
 // The share of its box's half depth in which a decal fades out toward either end.
 static const float DecalEnds = 0.25;
 
+// A layer without uv in metres is laid from the way a surface faces most and from those it faces less than this much less, and of
+// these the higher shows, by this many times twice as much for all of its relief.
+static const float SideBand = 0.2;
+static const float SideRise = 6;
+
+// The steepest a layer's edge climbs, metres a metre, and how steep the broken side of a hole is.
+static const float SteepestEdge = 2;
+static const float HoleSide = 2.2;
+
+// How much of its colour what a hole is broken in keeps on the broken side.
+static const float BrokenShade = 0.82;
+
 // A surface as it is laid over: its colour, the alpha how much paint there is; how it climbs along itself, metres a metre, and how
-// high it stands, a share of its relief; its impasto, shade and hollow (Paint.hlsl), and the material it takes light as.
+// high it stands, a share of its relief, and how deep that is; its impasto, shade and hollow (Paint.hlsl), and the material it takes
+// light as.
 struct Ground
 {
     float4 Color;
     float3 Rise;
     float Height;
+    float Depth;
     float Impasto;
     float Shade;
     float Hollow;
     uint Material;
 };
 
-// How much a layer covers by how much of it there is. One that settles comes first where the surface is low, or with a settle
-// under 0 where it is high, and its edge follows the relief beneath and its own.
+// How much a layer covers by how much of it there is: none of it nothing, and all of it all. Between, its edge follows its own relief
+// and, as far as it settles, the relief beneath: it comes first where that is low, or with a settle under 0 where it is high.
+float Covered(Material material, float amount, float height, float own)
+{
+    float hold = material.Settle >= 0 ? height : 1 - height;
+    float wanted = clamp(lerp(0.5, hold, abs(material.Settle)) + (0.5 - own) * OwnShape, LeastHold, 1);
+    return saturate((amount - wanted * (1 - material.Edge)) / material.Edge);
+}
+
+// A decal covers by its picture's own edge, but as far as it settles.
 float Settled(Material material, float amount, float height, float own)
 {
-    float settle = abs(material.Settle);
-    float hold = material.Settle >= 0 ? height : 1 - height;
-    float wanted = clamp(lerp(0.5, hold, settle) + (0.5 - own) * OwnShape, LeastHold, 1);
-    float covered = saturate((amount - wanted * (1 - material.Edge)) / material.Edge);
-    return lerp(amount, covered, settle);
+    return lerp(amount, Covered(material, amount, height, own), abs(material.Settle));
 }
 
 // What is left of the share beneath (impasto, shade, hollow) under a layer that leaves so much of its relief, with the layer's own over it.
@@ -51,14 +70,16 @@ float OverShare(float beneath, float left, float own, float cover)
     return 1 - (1 - beneath * left) * (1 - own * cover);
 }
 
+// Lays a painting in its own colours, its material's tint among them, over the ground.
 void Lay(inout Ground ground, Paint paint, Material material, uint place, float cover)
 {
-    float3 color = paint.Color.rgb * material.Tint * lerp(1, ground.Color.rgb, material.Stain);
+    float3 color = paint.Color.rgb * lerp(1, ground.Color.rgb, material.Stain);
     float left = 1 - cover * material.Flatten;
     ground.Color.rgb = lerp(ground.Color.rgb, color, cover);
     ground.Color.a = lerp(ground.Color.a, 1, cover * (1 - material.Stain));
     ground.Rise = ground.Rise * left + paint.Rise * cover;
     ground.Height = lerp(paint.Height, ground.Height, left);
+    ground.Depth = lerp(material.Relief != None ? material.ReliefDepth : 0, ground.Depth, left);
     ground.Impasto = OverShare(ground.Impasto, left, paint.Impasto, cover);
     ground.Shade = OverShare(ground.Shade, left, paint.Shade, cover);
     ground.Hollow = OverShare(ground.Hollow, left, paint.Hollow, cover);
@@ -129,28 +150,267 @@ bool LayDecal(FrameData frame, Decal decal, SamplerState sampler, Place place, b
     }
 
     Paint paint = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
+    paint.Color.rgb *= material.Tint;
     float cover = Settled(material, paint.Color.a * share, ground.Height, paint.Height);
     Lay(ground, paint, material, decal.Material, cover);
     return true;
 }
 
+// How a layer's picture lies on what faces one of the six ways of the coat's thing: by the thing's own metres, upright on what stands,
+// and on what lies as it is seen from the thing's front.
+Lie LieOnSide(Coat coat, uint side, float3 cells, Place place, float scale)
+{
+    static const float3 Rights[6] = { float3(0, 0, -1), float3(0, 0, 1), float3(1, 0, 0), float3(1, 0, 0), float3(1, 0, 0), float3(-1, 0, 0) };
+    static const float3 Downs[6] = { float3(0, -1, 0), float3(0, -1, 0), float3(0, 0, 1), float3(0, 0, -1), float3(0, -1, 0), float3(0, -1, 0) };
+    float3 right = Rights[side] * coat.Cell * scale;
+    float3 down = Downs[side] * coat.Cell * scale;
+    float3 alongU = right.x * coat.X.xyz + right.y * coat.Y.xyz + right.z * coat.Z.xyz;
+    float3 alongV = down.x * coat.X.xyz + down.y * coat.Y.xyz + down.z * coat.Z.xyz;
+    Lie lie;
+    lie.Uv = float2(dot(cells, right), dot(cells, down));
+    lie.UvX = float2(dot(place.PositionX, alongU), dot(place.PositionX, alongV));
+    lie.UvY = float2(dot(place.PositionY, alongU), dot(place.PositionY, alongV));
+    lie.AlongU = alongU - place.Normal * dot(alongU, place.Normal);
+    lie.AlongV = alongV - place.Normal * dot(alongV, place.Normal);
+    return lie;
+}
+
+// What a coat's layers lie on at a pixel: the place in the thing's cells where the surface is and where the view met its relief, the
+// way it faces there and the axis it faces along most, the share of the picture from each axis, and, for a mesh whose uv counts its
+// metres, how its uv lies there, which the layers' pictures lie by too.
+struct Wall
+{
+    float3 Cells;
+    float3 Met;
+    float3 Facing;
+    uint Axis;
+    float3 Shares;
+    bool Metric;
+    Lie Mesh;
+    float2 MeshMet;
+};
+
+Lie LieOnWall(Coat coat, Wall wall, Place place, Material material, uint axis)
+{
+    if (wall.Metric)
+    {
+        Lie lie = wall.Mesh;
+        lie.Uv = lerp(wall.MeshMet, lie.Uv, material.Flatten) * material.TextureScale;
+        lie.UvX *= material.TextureScale;
+        lie.UvY *= material.TextureScale;
+        lie.AlongU *= material.TextureScale;
+        lie.AlongV *= material.TextureScale;
+        return lie;
+    }
+
+    uint side = axis * 2 + (wall.Facing[axis] < 0 ? 1 : 0);
+    return LieOnSide(coat, side, lerp(wall.Met, wall.Cells, material.Flatten), place, material.TextureScale);
+}
+
+// Reads a layer's painting so far along the surface from the place. Where a thing's round corner faces two ways or three, it is read
+// from each, and the higher shows, so that shapes meet there and don't fade into each other.
+Paint ReadLayer(FrameData frame, Coat coat, Wall wall, Place place, Material material, SamplerState sampler, float3 slide)
+{
+    Paint paint = (Paint)0;
+    float total = 0;
+    uint looks = wall.Metric ? 1 : 3;
+    [loop]
+    for (uint axis = 0; axis < looks; axis++)
+    {
+        float share = wall.Metric ? 1 : wall.Shares[axis];
+        if (share <= 0)
+        {
+            continue;
+        }
+
+        Lie lie = LieOnWall(coat, wall, place, material, axis);
+        lie.Uv += Slide(lie, slide);
+        Paint look = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
+        share *= exp2(look.Height * SideRise);
+        total += share;
+        paint.Color += look.Color * share;
+        paint.Rise += look.Rise * share;
+        paint.Height += look.Height * share;
+        paint.Impasto += look.Impasto * share;
+        paint.Shade += look.Shade * share;
+        paint.Hollow += look.Hollow * share;
+    }
+
+    paint.Color /= total;
+    paint.Rise /= total;
+    paint.Height /= total;
+    paint.Impasto /= total;
+    paint.Shade /= total;
+    paint.Hollow /= total;
+    return paint;
+}
+
+// The height of a material's relief where a painting lies, so far along the surface from the place.
+float HeightAt(Material material, SamplerState sampler, Lie lie, float3 slide)
+{
+    if (material.Relief == None)
+    {
+        return 0.5;
+    }
+
+    return PICTURE(material.Relief).SampleGrad(sampler, lie.Uv + Slide(lie, slide), lie.UvX, lie.UvY).r;
+}
+
+// How far the ground is open so far along the surface from the place: what a layer that lies deeper covers there.
+float OpenAt(Coat coat, Wall wall, Material material, Lie lie, Material base, Lie baseLie, SamplerState sampler, uint number, float3 slide)
+{
+    Amounts amounts;
+    if (!ReadAmounts(coat, wall.Cells + ToCellsAlong(coat, slide), wall.Axis, wall.Facing[wall.Axis] < 0, amounts))
+    {
+        return 0;
+    }
+
+    float height = HeightAt(base, sampler, baseLie, slide);
+    float own = HeightAt(material, sampler, lie, slide);
+    return Covered(material, AmountOf(amounts, number), height, own);
+}
+
+// Lays the layers of a draw's coat on its ground where they were painted, the lowest first; false where there is none.
+bool LayCoat(FrameData frame, Coat coat, Wall wall, Place place, Material base, Lie baseLie, SamplerState sampler, inout Ground ground)
+{
+    Amounts amounts;
+    if (!ReadAmounts(coat, wall.Cells, wall.Axis, wall.Facing[wall.Axis] < 0, amounts))
+    {
+        return false;
+    }
+
+    ByteAddressBuffer rows = Buffers[frame.Buffer];
+    float3 toSun = -normalize(frame.SunDirection);
+    float up = dot(place.Normal, toSun);
+    float pixel = max(length(place.PositionX), length(place.PositionY));
+    bool laid = false;
+    [loop]
+    for (uint channel = 0; channel < 4; channel++)
+    {
+        float amount = amounts.Here[channel];
+        uint number = (amounts.Layers >> (channel * 4)) & 0xF;
+        uint at = LayerMaterial(rows, coat, number);
+        if (amount <= 0 || at == NoLayer)
+        {
+            continue;
+        }
+
+        Material material = LoadMaterial(frame, at);
+        float3 grow = coat.X.xyz * amounts.GrowX[channel] + coat.Y.xyz * amounts.GrowY[channel] + coat.Z.xyz * amounts.GrowZ[channel];
+        grow -= place.Normal * dot(grow, place.Normal);
+
+        // What lies deeper is seen through the hole it makes: the view goes on down to its floor, and where the ground beside the hole
+        // comes before that, it ends on the broken side. One less than half a pixel deep has neither.
+        float deep = -material.Thickness;
+        bool hole = deep > 0.5 * pixel;
+        float3 slide = 0;
+        float cover = 0;
+        float floorShare = 1;
+        float light = 1;
+        if (material.Thickness < 0)
+        {
+            material.Flatten = 1;
+        }
+
+        Lie lie = LieOnWall(coat, wall, place, material, wall.Axis);
+        if (hole)
+        {
+            cover = Covered(material, amount, ground.Height, HeightAt(material, sampler, lie, 0));
+            if (cover <= 0)
+            {
+                continue;
+            }
+
+            slide = (place.Normal * dot(place.ToCamera, place.Normal) - place.ToCamera) / max(dot(place.Normal, place.ToCamera), LeastFacing) * deep;
+            floorShare = OpenAt(coat, wall, material, lie, base, baseLie, sampler, number, slide);
+            if (up > 0.02)
+            {
+                light = OpenAt(coat, wall, material, lie, base, baseLie, sampler, number, slide + (toSun - place.Normal * up) / up * deep);
+            }
+        }
+
+        Paint paint = ReadLayer(frame, coat, wall, place, material, sampler, slide);
+        paint.Color.rgb *= material.Tint;
+        if (!hole)
+        {
+            cover = Covered(material, amount * paint.Color.a, ground.Height, paint.Height);
+            if (cover <= 0)
+            {
+                continue;
+            }
+        }
+
+        // How the cover grows along the surface, a metre, at the layer's edge: as the amount does and as the reliefs fall that hold it off.
+        float3 wanted = -OwnShape * paint.Rise / max(material.ReliefDepth, 1e-4);
+        if (ground.Depth > 0)
+        {
+            wanted += material.Settle * ground.Rise / ground.Depth;
+        }
+
+        float3 climb = (grow - wanted * (1 - material.Edge)) / material.Edge;
+        float edge = 4 * cover * (1 - cover);
+        if (hole)
+        {
+            float away = max(amount - 0.5, 0) / max(length(grow), 1e-3);
+            paint.Hollow = OverShare(paint.Hollow, 1, 0.55 * (1 - saturate(away / (deep * 1.5))), 1);
+            paint.Shade = OverShare(paint.Shade, 1, 1 - light, 1);
+            float side = 1 - floorShare;
+            paint.Color.rgb = lerp(paint.Color.rgb, ground.Color.rgb * BrokenShade, side);
+            paint.Rise = lerp(paint.Rise, -climb / max(length(climb), 1e-3) * HoleSide, side);
+            paint.Shade *= floorShare;
+            paint.Hollow *= floorShare;
+            at = floorShare < 0.5 ? ground.Material : at;
+        }
+
+        Lay(ground, paint, material, at, cover);
+        if (material.Thickness > 0)
+        {
+            float3 rim = climb * material.Thickness * 1.5 * edge;
+            ground.Rise += rim * min(1, SteepestEdge / max(length(rim), 1e-6));
+            ground.Hollow = OverShare(ground.Hollow, 1, 0.55 * edge * saturate(material.Thickness * 40), 1);
+        }
+
+        laid = true;
+    }
+
+    return laid;
+}
+
+// Finds how a coat's layers lie on the surface at a pixel.
+Wall FindWall(Coat coat, VertexOutput input, Draw draw, Surface surface, Place place)
+{
+    Wall wall;
+    wall.Cells = ToCells(coat, place.Position);
+    wall.Met = ToCells(coat, place.Met);
+    wall.Facing = FacingOf(coat, place.Normal);
+    wall.Axis = AxisOf(wall.Facing);
+    float3 size = abs(wall.Facing);
+    wall.Shares = saturate(1 - (size[wall.Axis] - size) / SideBand);
+    wall.Metric = (draw.Flags & FlagMetricUv) != 0;
+    wall.Mesh.Uv = input.Uv;
+    wall.Mesh.UvX = surface.UvX;
+    wall.Mesh.UvY = surface.UvY;
+    FindAlong(wall.Mesh, place.PositionX, place.PositionY, place.Normal);
+    wall.MeshMet = surface.Uv;
+    return wall;
+}
+
 // Lays over a draw's surface what lies on it and returns the material it takes light as, by its place. A surface nothing lies on
 // stays as it was to the bit.
-uint LayOnSurface(FrameData frame, VertexOutput input, Draw draw, bool front, bool bothSides, inout Surface surface)
+uint LayOnSurface(FrameData frame, VertexOutput input, Draw draw, Material material, bool front, bool bothSides, inout Surface surface)
 {
     Place place;
     place.Position = input.WorldPosition;
     place.PositionX = ddx(input.WorldPosition);
     place.PositionY = ddy(input.WorldPosition);
-    if (draw.Carrier == None || frame.DecalClusters == None)
+    uint2 range = 0;
+    if (draw.Carrier != None && frame.DecalClusters != None)
     {
-        return draw.Material;
+        uint cluster = FindCluster(frame, input.Position.xy, input.WorldPosition);
+        range = Buffers[frame.DecalClusters].Load<uint2>(cluster * 8);
     }
 
-    ByteAddressBuffer clusters = Buffers[frame.DecalClusters];
-    uint cluster = FindCluster(frame, input.Position.xy, input.WorldPosition);
-    uint2 range = clusters.Load<uint2>(cluster * 8);
-    if (range.y == 0)
+    if (range.y == 0 && draw.Coat == None)
     {
         return draw.Material;
     }
@@ -163,21 +423,47 @@ uint LayOnSurface(FrameData frame, VertexOutput input, Draw draw, bool front, bo
         place.Normal = surface.Normal;
     }
 
+    SamplerState sampler = Samplers[draw.Sampler];
+    bool raised = material.Texture != None && material.Relief != None;
     Ground ground;
     ground.Color = surface.Albedo;
     ground.Rise = place.Normal - surface.Normal / max(dot(surface.Normal, place.Normal), 0.1);
     ground.Height = surface.Height;
+    ground.Depth = raised ? material.ReliefDepth : 0;
     ground.Impasto = surface.Impasto;
     ground.Shade = surface.Shade;
     ground.Hollow = surface.Hollow;
     ground.Material = draw.Material;
     ByteAddressBuffer rows = Buffers[frame.Buffer];
     bool laid = false;
+    if (draw.Coat != None)
+    {
+        Coat coat = LoadCoat(rows, frame.CoatsOffset, draw.Coat);
+        Wall wall = FindWall(coat, input, draw, surface, place);
+        Material base = material;
+        base.Relief = raised ? material.Relief : None;
+        Lie baseLie = wall.Mesh;
+        baseLie.Uv *= material.TextureScale;
+        baseLie.UvX *= material.TextureScale;
+        baseLie.UvY *= material.TextureScale;
+        baseLie.AlongU *= material.TextureScale;
+        baseLie.AlongV *= material.TextureScale;
+        if (bothSides)
+        {
+            // Paint on glass is seen through it from behind too, beneath what is painted on this side of it.
+            wall.Facing = -wall.Facing;
+            laid = LayCoat(frame, coat, wall, place, base, baseLie, sampler, ground);
+            wall.Facing = -wall.Facing;
+        }
+
+        laid = LayCoat(frame, coat, wall, place, base, baseLie, sampler, ground) || laid;
+    }
+
     for (uint under = range.y; under > 0; under--)
     {
-        uint number = clusters.Load<uint>(DecalListsOffset + (range.x + under - 1) * 4);
+        uint number = Buffers[frame.DecalClusters].Load<uint>(DecalListsOffset + (range.x + under - 1) * 4);
         Decal decal = LoadDecal(rows, frame.DecalsOffset, number);
-        if (decal.Carrier == draw.Carrier && LayDecal(frame, decal, Samplers[draw.Sampler], place, bothSides, ground))
+        if (decal.Carrier == draw.Carrier && LayDecal(frame, decal, sampler, place, bothSides, ground))
         {
             laid = true;
         }

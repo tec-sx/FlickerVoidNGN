@@ -1,16 +1,19 @@
 using System;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Coats;
 using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Graphics.Volumes;
 
-namespace Straylight.Framework.Graphics.Volumes;
+namespace Straylight.Framework.Graphics;
 
 /// <summary>
-/// Boxes that change how what is in them is drawn, one of a kind an entity: <see cref="FogTable"/>, <see cref="IndoorTable"/>,
-/// <see cref="ProbeTable"/> and <see cref="DecalTable"/>, so one volume may be all of them. Each is a row of its layer's render scene, kept in step as the looks'
-/// are; an inactive entity's volume leaves the scene until it is active again. Pattern: data-oriented table.
+/// What an entity adds to how things are drawn, one of a kind an entity: <see cref="FogTable"/>, <see cref="IndoorTable"/>,
+/// <see cref="ProbeTable"/>, <see cref="DecalTable"/> and <see cref="CoatTable"/>, so one entity may have all of them. Each is a row of
+/// its layer's render scene, kept in step as the looks' are; an inactive entity's leaves the scene until it is active again. Pattern:
+/// data-oriented table.
 /// </summary>
-public abstract class VolumeTable
+public abstract class RenderRowTable
 {
     private protected readonly TransformManager Transforms;
     private protected readonly LayerScenes Scenes;
@@ -21,7 +24,7 @@ public abstract class VolumeTable
     private int[] _sceneRow;
     private bool[] _inactive;
 
-    private protected VolumeTable(TransformManager transforms, EntityManager entities, LayerScenes scenes)
+    private protected RenderRowTable(TransformManager transforms, EntityManager entities, LayerScenes scenes)
     {
         Transforms = transforms;
         Scenes = scenes;
@@ -105,7 +108,7 @@ public abstract class VolumeTable
         AddSceneRow(row);
     }
 
-    /// <summary>Its row among its layer's volumes of its kind, or -1 while its entity is inactive or for an entity without one.</summary>
+    /// <summary>Its row among its layer's of its kind, or -1 while its entity is inactive or for an entity without one.</summary>
     public int GetRow(Entity entity)
     {
         int row = _map.GetRow(entity);
@@ -165,7 +168,7 @@ public abstract class VolumeTable
     {
         if (!Transforms.Has(entity))
         {
-            throw new ArgumentException("A volume's entity has a transform.", nameof(entity));
+            throw new ArgumentException("What is drawn at an entity needs a transform there.", nameof(entity));
         }
 
         Remove(entity);
@@ -200,12 +203,17 @@ public abstract class VolumeTable
         Write(row, entity, scene, sceneRow);
     }
 
+    private protected Entity EntityAt(int row)
+    {
+        return _map.GetEntity(row);
+    }
+
     private protected int RowOf(Entity entity)
     {
         int row = _map.GetRow(entity);
         if (row < 0)
         {
-            throw new ArgumentException("The entity marks no such volume.", nameof(entity));
+            throw new ArgumentException("The entity has none of this kind.", nameof(entity));
         }
 
         return row;

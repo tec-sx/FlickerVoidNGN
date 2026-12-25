@@ -104,7 +104,7 @@ internal sealed class MeshLookKind : ComponentKind
             _scenes.WriteMesh(writer, mesh);
         }
 
-        GraphicsScenes.WriteMaterials(writer, looks.GetMaterials(entity));
+        GraphicsScenes.WriteMaterials(writer, "materials", looks.GetMaterials(entity));
         MeshFlags flags = looks.GetFlags(entity);
         if (flags != MeshFlags.None)
         {

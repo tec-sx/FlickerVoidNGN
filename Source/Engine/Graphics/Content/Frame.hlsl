@@ -128,6 +128,8 @@ struct FrameData
     // (DecalPass.cs), None while no decal lies on anything in view.
     uint DecalsOffset;
     uint DecalClusters;
+    // Where the coats' rows start in the frame buffer (Coat.hlsl).
+    uint CoatsOffset;
     // The wind (Wind.cs): the way it blows over the ground, its mean speed in metres a second, how far gusts take it from that, how
     // far the air has gone and the seconds of weather, now and the frame before.
     float2 WindAlong;
@@ -264,6 +266,7 @@ FrameData LoadFrame(uint index)
     frame.Parallax = buffer.Load<float>(648);
     frame.DecalsOffset = buffer.Load<uint>(652);
     frame.DecalClusters = buffer.Load<uint>(716);
+    frame.CoatsOffset = buffer.Load<uint>(780);
     frame.WindAlong = buffer.Load<float2>(672);
     frame.WindSpeed = buffer.Load<float>(680);
     frame.WindGust = buffer.Load<float>(684);

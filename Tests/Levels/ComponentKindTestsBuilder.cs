@@ -72,6 +72,9 @@ public sealed class ComponentKindTestsBuilder : IDisposable
         Files.Add("Foliage/Reed.slfoliage", "{ \"habit\": \"Reed\" }");
         Files.Add("Signs/Open.slview", "<Text>Open</Text>");
         Files.Add("Scenes/Hill.Foliage.slfield", new FoliageField().Write());
+        using MemoryStream coat = new MemoryStream();
+        new Coat().Save(coat);
+        Files.Add("Scenes/Yard/House.slcoat", coat.ToArray());
         Files.Add("Scenes/Hill.slterrain", "{ \"layers\": [ { \"name\": \"Grass\" }, { \"name\": \"Road\" } ] }");
     }
 

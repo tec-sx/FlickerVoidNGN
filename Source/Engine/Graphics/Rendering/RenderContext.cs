@@ -6,6 +6,7 @@ using Straylight.Engine.Graphics.Cameras;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
+using Straylight.Engine.Graphics.Rendering.Coats;
 using Straylight.Engine.Graphics.Rendering.Decals;
 using Straylight.Engine.Graphics.Rendering.Frame;
 using Straylight.Engine.Graphics.Rendering.Geometry;
@@ -144,6 +145,11 @@ public sealed class RenderContext
     internal GpuDecal[] Decals = Array.Empty<GpuDecal>();
     internal int DecalCount;
     internal GpuBuffer? DecalClusterBuffer;
+
+    /// <summary>Whether coats are drawn; those with paint on something in view, by their places in the frame buffer.</summary>
+    public bool DrawsCoats { get; internal set; }
+    internal GpuCoat[] Coats = Array.Empty<GpuCoat>();
+    internal int CoatCount;
 
     /// <summary>Whether the frame traces rays: the renderer asks for it and the device has ray queries.</summary>
     public bool RayTracing { get; internal set; }

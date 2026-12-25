@@ -10,6 +10,7 @@ using Straylight.Engine.Services.Mathematics;
 using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Animation.Animators;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Coats;
 using Straylight.Framework.Graphics.Views;
 
 namespace Straylight.Framework.Graphics.Looks;
@@ -30,6 +31,7 @@ public sealed class MeshLookTable
     private readonly EntityManager _entities;
     private readonly LayerScenes _scenes;
     private readonly OutlineRequests _outlines;
+    private readonly CoatTable _coats;
     private readonly ResourceManager _resources;
     private readonly MaterialHandle _default;
     private readonly LogCategory _log;
@@ -58,14 +60,16 @@ public sealed class MeshLookTable
     private int _posedCount;
     private Entity[] _wasPosed = new Entity[64];
     private int _wasPosedCount;
+    private int _coatChanges;
 
-    internal MeshLookTable(TransformManager transforms, EntityManager entities, LayerScenes scenes, OutlineRequests outlines, ResourceManager resources, MaterialHandle defaultMaterial, LogCategory log)
+    internal MeshLookTable(TransformManager transforms, EntityManager entities, LayerScenes scenes, OutlineRequests outlines, CoatTable coats, ResourceManager resources, MaterialHandle defaultMaterial, LogCategory log)
     {
         _log = log;
         _transforms = transforms;
         _entities = entities;
         _scenes = scenes;
         _outlines = outlines;
+        _coats = coats;
         _resources = resources;
         _default = defaultMaterial;
         int capacity = _map.Capacity;
@@ -364,11 +368,29 @@ public sealed class MeshLookTable
             rows.World[sceneRow] = world;
             WriteBounds(rows, sceneRow, LocalBounds(row), in world);
             rows.Carrier[sceneRow] = (int)_transforms.GetCarrier(entity).Value;
+            rows.Coat[sceneRow] = _coats.FindRow(entity, _layer[row]);
             _movedStamp[row] = stamp;
             written++;
         }
 
         return written;
+    }
+
+    /// <summary>The coat each look wears, found again for all of them after any coat came or went.</summary>
+    internal void WriteCoats()
+    {
+        if (_coatChanges == _coats.Changes)
+        {
+            return;
+        }
+
+        _coatChanges = _coats.Changes;
+        ReadOnlySpan<Entity> entities = _map.Entities;
+        for (int row = 0; row < entities.Length; row++)
+        {
+            int layer = _layer[row];
+            SceneOf(row).Meshes.Coat[_sceneRow[row]] = _coats.FindRow(entities[row], layer);
+        }
     }
 
     /// <summary>The outline each entity whose requests changed shows now.</summary>
@@ -552,6 +574,7 @@ public sealed class MeshLookTable
         rows.Flags[sceneRow] = _flags[row];
         rows.Outline[sceneRow] = OutlineOf(entity);
         rows.Carrier[sceneRow] = (int)_transforms.GetCarrier(entity).Value;
+        rows.Coat[sceneRow] = _coats.FindRow(entity, layer);
         _sceneRow[row] = sceneRow;
         _owners.Set(layer, sceneRow, row);
         _poseVersion[row] = -1;
@@ -583,6 +606,7 @@ public sealed class MeshLookTable
             rows.Pose[sceneRow] = rows.Pose[last];
             rows.Method[sceneRow] = rows.Method[last];
             rows.Carrier[sceneRow] = rows.Carrier[last];
+            rows.Coat[sceneRow] = rows.Coat[last];
             int owner = _owners.Get(layer, last);
             _owners.Set(layer, sceneRow, owner);
             _sceneRow[owner] = sceneRow;

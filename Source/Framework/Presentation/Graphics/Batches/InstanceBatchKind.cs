@@ -69,7 +69,7 @@ internal sealed class InstanceBatchKind : ComponentKind
         BatchHandle batch = batches.Get(entity);
         writer.WriteStartObject();
         _scenes.WriteMesh(writer, batches.GetMesh(batch));
-        GraphicsScenes.WriteMaterials(writer, batches.GetMaterials(batch));
+        GraphicsScenes.WriteMaterials(writer, "materials", batches.GetMaterials(batch));
         writer.WriteNumber("minScale", batches.GetMinScale(batch));
         writer.WriteNumber("maxScale", batches.GetMaxScale(batch));
         if (!batches.IsVisible(batch))

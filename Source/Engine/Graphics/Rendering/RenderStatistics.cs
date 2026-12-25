@@ -17,6 +17,10 @@ public sealed class RenderStatistics
     public int Decals;
     public int DecalsDrawn;
 
+    /// <summary>The scene's coats, and those with paint on something in view.</summary>
+    public int Coats;
+    public int CoatsDrawn;
+
     /// <summary>The meshes drawn in a pose, and those of them skinned this frame, as their pose changed.</summary>
     public int Posed;
     public int Skinned;
@@ -78,6 +82,8 @@ public sealed class RenderStatistics
         LaidDraws = 0;
         Decals = 0;
         DecalsDrawn = 0;
+        Coats = 0;
+        CoatsDrawn = 0;
         Posed = 0;
         Skinned = 0;
         InstancedSkins = 0;

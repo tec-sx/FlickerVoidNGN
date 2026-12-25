@@ -219,7 +219,7 @@ internal sealed class DecalPass : IDisposable
             }
 
             bool met = _boxes.Meets(in draws.Box[draw], meshes.Carrier[row]);
-            draws.Laid[draw] = met;
+            draws.Laid[draw] |= met;
             any |= met;
         }
 

@@ -10,6 +10,9 @@
 // MeshFlags.InstancedSkin: the draw is a part's instanced skins, its copies posed in the vertex shader (SkinnedCopy.hlsl).
 static const uint FlagInstancedSkin = 32;
 
+// MeshFlags.MetricUv: the mesh's uv counts metres along its surface.
+static const uint FlagMetricUv = 16;
+
 // A draw's record: where its mesh stands this frame and the frame before, its looks, its outline's color, the buffer its vertices
 // lie in and the bytes its positions, those of the frame before and its attributes start at, its MeshFlags, the buffer of its
 // indices, for a batch's part its copies' smallest and largest size as two halves, the centre of its box with how wholly it takes
@@ -58,6 +61,8 @@ struct Draw
     SwayProfile Sway;
     // What takes the mesh along (MeshInstances.Carrier): only decals of the same lie on it; None for what takes no decals.
     uint Carrier;
+    // The coat with paint on it, by its place among the frame's (Coat.hlsl), None for none.
+    uint Coat;
 };
 
 static const uint DrawSize = 272;
@@ -110,6 +115,7 @@ Draw LoadDraw(FrameData frame, uint index)
     draw.Sway.Facing = f16tof32(sway.w);
     draw.Sway.Vertices = buffer.Load<uint>(offset + 256);
     draw.Carrier = buffer.Load<uint>(offset + 260);
+    draw.Coat = buffer.Load<uint>(offset + 264);
     return draw;
 }
 

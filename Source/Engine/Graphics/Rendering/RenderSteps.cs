@@ -38,7 +38,7 @@ internal static class RenderSteps
 
     public static readonly string[] Names = new string[]
     {
-        "Setup", "Culling", "Lights", "Draws", "Frame data", "Skinning", "Ray tracing", "Probes", "Light culling", "Decals",
+        "Setup", "Culling", "Lights", "Draws", "Frame data", "Skinning", "Ray tracing", "Probes", "Light culling", "Decals and coats",
         "Instancing", "Water simulation", "Shadows", "Geometry", "Coverage", "Screen shadows", "Shadow rays", "Fog", "Lighting", "Sky", "Water", "Glass",
         "Weather", "Beams", "Depth fade", "Under water", "Upscale", "Post", "Anti-aliasing", "Debug view", "Outlines", "Transition",
     };

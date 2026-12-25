@@ -7,7 +7,7 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>The volumes of baked or live light, unturned boxes around their entities, each filled with a grid of probes.</summary>
-public sealed class ProbeTable : VolumeTable
+public sealed class ProbeTable : RenderRowTable
 {
     private ProbeDescription[] _probes;
 

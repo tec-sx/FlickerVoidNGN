@@ -65,25 +65,31 @@ internal sealed class GraphicsScenes
         _materials.Clear();
         foreach (JsonElement item in value.EnumerateArray())
         {
-            string? path = null;
-            if (item.ValueKind == JsonValueKind.String)
-            {
-                path = item.GetString();
-            }
-
-            Material? material = null;
-            string? problem = "it is not a path";
-            if (path is not null && _resources.TryLoad<Material>(path, out material, out problem))
-            {
-                _materials.Add(material!);
-                continue;
-            }
-
-            context.Problem(index, "a material can't be read (" + problem + "); its part draws with the default.");
-            _materials.Add(null!);
+            Material? material = ReadMaterial(item, "its part draws with the default", context, index);
+            _materials.Add(material!);
         }
 
         return _materials.ToArray();
+    }
+
+    /// <summary>The material one item of a list names; null, with the problem and what comes of it told, for one that can't be read.</summary>
+    public Material? ReadMaterial(JsonElement item, string outcome, SceneContext context, int index)
+    {
+        string? path = null;
+        if (item.ValueKind == JsonValueKind.String)
+        {
+            path = item.GetString();
+        }
+
+        Material? material = null;
+        string? problem = "it is not a path";
+        if (path is null || !_resources.TryLoad<Material>(path, out material, out problem))
+        {
+            context.Problem(index, "a material can't be read (" + problem + "); " + outcome + ".");
+            return null;
+        }
+
+        return material;
     }
 
     /// <summary>The material the row names under <c>material</c>; null, for the default, when it names none or, with the problem told, one that can't be read.</summary>
@@ -117,14 +123,14 @@ internal sealed class GraphicsScenes
         writer.WriteString("mesh", source);
     }
 
-    public static void WriteMaterials(Utf8JsonWriter writer, ReadOnlySpan<Material?> materials)
+    public static void WriteMaterials(Utf8JsonWriter writer, string key, ReadOnlySpan<Material?> materials)
     {
         if (materials.Length == 0)
         {
             return;
         }
 
-        writer.WriteStartArray("materials");
+        writer.WriteStartArray(key);
         for (int i = 0; i < materials.Length; i++)
         {
             Material? material = materials[i];

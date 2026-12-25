@@ -10,7 +10,7 @@ namespace Straylight.Engine.Graphics.Rendering.Frame;
 /// acceleration structure, the sun's light, the haze, the lit fog volume, the rain, the lit scene behind glass, the reflected world,
 /// the sun shadow's colour and darkness, the joints of this frame and the one before, the ground's colour from above, the water, the
 /// decals and the clusters that list them, the wind, the leaves' season, the touch map and the focus for what sways, then the
-/// cutaway's turn and the house it opens. 800 bytes, so the lights after it stay 16-byte aligned.
+/// cutaway's turn and the house it opens, with where the coats start between its corners. 800 bytes, so the lights after it stay 16-byte aligned.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct FrameData
@@ -124,7 +124,7 @@ internal struct FrameData
     public float HouseTop;
     public float HouseSoft;
     public Vector3 HouseMin;
-    public float HousePadding1;
+    public uint CoatsOffset;
     public Vector3 HouseMax;
-    public float HousePadding2;
+    public float HousePadding;
 }

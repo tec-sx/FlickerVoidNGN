@@ -12,7 +12,7 @@ namespace Straylight.Framework.Graphics.Volumes;
 /// The decals entities carry, each turned with its entity: it lies on what is taken along by the same thing as itself
 /// (<see cref="TransformManager.GetCarrier"/>), so one on a car's door goes with the door and is on nothing the car drives over.
 /// </summary>
-public sealed class DecalTable : VolumeTable
+public sealed class DecalTable : RenderRowTable
 {
     private readonly MeshLookTable _looks;
     private readonly MaterialHandle _default;

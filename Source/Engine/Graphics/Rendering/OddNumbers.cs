@@ -27,6 +27,7 @@ public sealed class OddNumbers
     public int ProbeVolumes;
     public int Batches;
     public int Decals;
+    public int Coats;
     public int Waters;
     public int Touches;
 
@@ -37,7 +38,7 @@ public sealed class OddNumbers
     {
         get
         {
-            return Cameras + Moods + Settings + Meshes + Lights + FogVolumes + IndoorVolumes + ProbeVolumes + Batches + Decals + Waters + Touches + Poses;
+            return Cameras + Moods + Settings + Meshes + Lights + FogVolumes + IndoorVolumes + ProbeVolumes + Batches + Decals + Coats + Waters + Touches + Poses;
         }
     }
 
@@ -53,6 +54,7 @@ public sealed class OddNumbers
         ProbeVolumes = 0;
         Batches = 0;
         Decals = 0;
+        Coats = 0;
         Waters = 0;
         Touches = 0;
         Poses = 0;
@@ -74,6 +76,7 @@ public sealed class OddNumbers
         listed = Add(text, listed, ProbeVolumes, "probe volume", "probe volumes");
         listed = Add(text, listed, Batches, "instance batch", "instance batches");
         listed = Add(text, listed, Decals, "decal", "decals");
+        listed = Add(text, listed, Coats, "coat", "coats");
         listed = Add(text, listed, Waters, "water surface", "water surfaces");
         listed = Add(text, listed, Touches, "touch", "touches");
         listed = Add(text, listed, Poses, "pose, drawn unposed", "poses, drawn unposed");

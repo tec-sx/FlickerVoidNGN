@@ -33,9 +33,9 @@ internal sealed class VolumeKind : ComponentKind
     private readonly VolumeShapes _shapes;
     private readonly ResourceManager? _resources;
     private readonly int _volume;
-    private readonly VolumeTable _volumes;
+    private readonly RenderRowTable _volumes;
 
-    public VolumeKind(VolumeTable volumes, VolumeShapes shapes, ResourceManager? resources, int volume)
+    public VolumeKind(RenderRowTable volumes, VolumeShapes shapes, ResourceManager? resources, int volume)
         : base(Keys[volume], 43 + volume)
     {
         _volumes = volumes;

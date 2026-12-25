@@ -44,7 +44,7 @@ GeometryOutput GeometryMain(VertexOutput input, bool front : SV_IsFrontFace)
 
     uint litAs = draw.Material;
 #ifdef LAID
-    litAs = LayOnSurface(frame, input, draw, front, false, surface);
+    litAs = LayOnSurface(frame, input, draw, material, front, false, surface);
 #endif
 
     GeometryOutput output;

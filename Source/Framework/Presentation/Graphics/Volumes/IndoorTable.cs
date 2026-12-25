@@ -10,7 +10,7 @@ namespace Straylight.Framework.Graphics.Volumes;
 /// The indoor volumes, boxes around their entities that turn with them about the world's up axis, and what is cut away of the world
 /// so that one sees into a building.
 /// </summary>
-public sealed class IndoorTable : VolumeTable
+public sealed class IndoorTable : RenderRowTable
 {
     private IndoorDescription[] _indoor;
 

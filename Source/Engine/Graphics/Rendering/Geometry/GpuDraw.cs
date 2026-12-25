@@ -13,7 +13,8 @@ namespace Straylight.Engine.Graphics.Rendering.Geometry;
 /// wholly it takes that depth for the depth tone, for a gathering of instanced skins where its part's skin starts among its vertices, its
 /// first copy and its morph moves (None for none), then its part's first vertex in the mesh and its first index in the buffer, which
 /// rays add to the triangle they hit, and for a batch its <see cref="SwayProfile"/> in eight halves with where its mesh's sway
-/// starts (0 for none), and at last what takes its mesh along, whose decals lie on it. 272 bytes, whole sixteens.
+/// starts (0 for none), what takes its mesh along, whose decals lie on it, and at last the coat with paint on it by its place among
+/// the frame's. 272 bytes, whole sixteens.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct GpuDraw
@@ -22,6 +23,9 @@ internal struct GpuDraw
 
     /// <summary>The <see cref="Carrier"/> of a draw no decal lies on.</summary>
     public const uint NoDecals = uint.MaxValue;
+
+    /// <summary>The <see cref="Coat"/> of a draw without paint on it.</summary>
+    public const uint NoCoat = uint.MaxValue;
 
     public Matrix4x4 World;
     public Matrix4x4 PreviousWorld;
@@ -55,8 +59,8 @@ internal struct GpuDraw
     public Half SwayPadding0;
     public uint Sway;
     public uint Carrier;
+    public uint Coat;
     public uint Padding0;
-    public uint Padding1;
 
     public void SetSway(in SwayProfile sway)
     {

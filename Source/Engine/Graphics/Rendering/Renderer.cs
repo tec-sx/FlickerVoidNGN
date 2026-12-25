@@ -12,6 +12,7 @@ using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Pipelines;
 using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Rendering.Coats;
 using Straylight.Engine.Graphics.Rendering.Decals;
 using Straylight.Engine.Graphics.Rendering.Frame;
 using Straylight.Engine.Graphics.Rendering.Geometry;
@@ -84,6 +85,7 @@ public sealed class Renderer : IDisposable
     private readonly TouchPass _touches;
     private readonly LightCullPass _lightCull;
     private readonly DecalPass _decals;
+    private readonly CoatPass _coats;
     private readonly TransparentPass _transparent;
     private readonly WaterPass _water;
     private readonly DepthFadePass _depthFade;
@@ -174,6 +176,7 @@ public sealed class Renderer : IDisposable
         _touches = new TouchPass(device, shaders, framesInFlight);
         _lightCull = new LightCullPass(device, shaders, framesInFlight);
         _decals = new DecalPass(device, shaders, framesInFlight);
+        _coats = new CoatPass(device);
         _transparent = new TransparentPass(device, shaders, resources, materials);
         _water = new WaterPass(device, shaders, framesInFlight);
         _depthFade = new DepthFadePass(device, shaders);
@@ -316,6 +319,9 @@ public sealed class Renderer : IDisposable
 
     /// <summary>Whether the scene's decals are drawn; on by default.</summary>
     public bool Decals { get; set; } = true;
+
+    /// <summary>Whether what is painted on the scene's meshes is drawn; on by default.</summary>
+    public bool Coats { get; set; } = true;
 
     /// <summary>Whether the canvas the mood names is drawn; on by default, and the editor's viewport can leave it out.</summary>
     public bool Canvas { get; set; } = true;
@@ -644,6 +650,7 @@ public sealed class Renderer : IDisposable
         context.FlatLook = FlatLook;
         context.Parallax = Parallax;
         context.DrawsDecals = Decals;
+        context.DrawsCoats = Coats;
         context.DrawsWater = Water && !FlatLook;
         context.Sky = Sky;
         context.Canvas = TextureHandle.None;
@@ -730,6 +737,7 @@ public sealed class Renderer : IDisposable
         _touches.Prepare(context);
         Lap(RenderSteps.Draws);
         _decals.Prepare(context);
+        _coats.Prepare(context);
         Lap(RenderSteps.Decals);
         _rayTracing.StructureBudget = (long)Math.Max(RayStructureBudget, 0) << 20;
         _rayTracing.Prepare(context);

@@ -8,6 +8,7 @@ public struct GraphicsStatistics
     public int Volumes;
     public int Batches;
     public int Decals;
+    public int Coats;
 
     /// <summary>Rows whose entity moved, written into their scenes.</summary>
     public int MovedRows;

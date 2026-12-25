@@ -27,7 +27,7 @@ public sealed class GraphicsSettingsTests : IDisposable
 
         names.Should().Equal(
             "r.LocalLights", "r.GpuLightClusters", "r.Probes", "r.RayTracing", "r.LiveProbes", "r.AntiAliasing", "r.ViewportAntiAliasing",
-            "r.RayReconstruction", "r.DepthFades", "r.Water", "r.Parallax", "r.Decals", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync",
+            "r.RayReconstruction", "r.DepthFades", "r.Water", "r.Parallax", "r.Decals", "r.Coats", "r.SkinWeights", "r.Anisotropy", "r.RayStructureBudget", "r.VSync",
             "r.MaxFps", "r.DebugView");
         _builder.Configuration.FindVariable("r.RayTracing").Should().BeSameAs(settings.RayTracing);
         settings.DebugView.Saved.Should().BeFalse("a debug view is for the session it was turned on in");

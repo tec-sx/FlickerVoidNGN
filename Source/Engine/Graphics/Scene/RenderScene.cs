@@ -19,6 +19,7 @@ public sealed class RenderScene
     public readonly ProbeVolumes ProbeVolumes = new ProbeVolumes();
     public readonly InstanceBatches InstanceBatches = new InstanceBatches();
     public readonly DecalInstances Decals = new DecalInstances();
+    public readonly CoatInstances Coats = new CoatInstances();
     public readonly IndoorVolumes Indoors = new IndoorVolumes();
     public readonly WaterSurfaces Waters = new WaterSurfaces();
     public readonly TouchPoints Touches = new TouchPoints();
@@ -78,6 +79,7 @@ public sealed class RenderScene
         ProbeVolumes.Clear();
         InstanceBatches.Clear();
         Decals.Clear();
+        Coats.Clear();
         Indoors.Clear();
         Waters.Clear();
         Touches.Clear();
@@ -101,6 +103,7 @@ public sealed class RenderScene
         ProbeVolumes.CopyFrom(other.ProbeVolumes);
         InstanceBatches.CopyFrom(other.InstanceBatches);
         Decals.CopyFrom(other.Decals);
+        Coats.CopyFrom(other.Coats);
         Indoors.CopyFrom(other.Indoors);
         Waters.CopyFrom(other.Waters);
         Touches.CopyFrom(other.Touches);

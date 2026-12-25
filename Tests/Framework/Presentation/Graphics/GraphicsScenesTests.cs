@@ -4,6 +4,8 @@ using System.Text.Json;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Coats;
+using Straylight.Framework.Graphics.Tests.Coats;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Graphics.Volumes;
 using Straylight.Framework.Saves;
@@ -141,6 +143,64 @@ public sealed class GraphicsScenesTests : IDisposable
         ToldAbout("Lost").Should().Contain("Nowhere.slmat");
         ToldAbout("Odd").Should().Contain("opacity");
         _builder.CountWarnings().Should().Be(4);
+    }
+
+    [Fact]
+    public void ACoatInASceneIsDrawnOnWhatHangsUnderIt()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000001", "name": "Yard", "transform": { "position": [0.5, 0, 0] },
+                  "coat": { "file": "Paint/Yard.slcoat", "layers": [ "Moss.slmat" ] } },
+                { "id": "0000000000000002", "name": "Floor", "parent": "0000000000000001", "transform": { "position": [-0.5, -1, 0] }, "solid": { "box": [4, 1, 4] } }
+              ]
+            }
+            """;
+        _builder.Files.Add("Moss.slmat", """{ "parent": "Engine/Rendering/Masters/Painted.slmaster", "parameters": { "tint": [0, 1, 0] } }""");
+        _builder.Files.Add("Paint/Yard.slcoat", CoatFiles.Write(CoatFiles.MakeFloor(1)));
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(4);
+
+        uint[] pixels = _builder.ReadPixels(game.Graphics!.MainView.Target!);
+        uint mossy = pixels[(38 * RenderManagerTestsBuilder.Size) + 46];
+        uint bare = pixels[(38 * RenderManagerTestsBuilder.Size) + 26];
+        Green(mossy).Should().BeGreaterThan(Red(mossy) + 40, "the moss is green");
+        Math.Abs(Red(bare) - Green(bare)).Should().BeLessThan(20, "the floor beside it is not");
+        game.Graphics.MainView.Renderer.Statistics.CoatsDrawn.Should().Be(1);
+        Written(game, "coat", 1).Should().Be("""{"file":"Paint/Yard.slcoat","layers":["Moss.slmat"]}""");
+        _builder.CountWarnings().Should().Be(0);
+    }
+
+    [Fact]
+    public void AWrongValueOfACoatIsToldAndLeftOut()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000001", "name": "Fresh", "transform": {}, "coat": {} },
+                { "id": "0000000000000002", "name": "Lost", "transform": {}, "coat": { "file": "Nowhere.slcoat", "layers": [ "Engine/Rendering/Materials/Wood.slmat" ] } },
+                { "id": "0000000000000003", "name": "Patchy", "transform": {}, "coat": { "layers": [ "Nothing.slmat", "", "Engine/Rendering/Materials/Wood.slmat" ] } },
+                { "id": "0000000000000004", "name": "Thick", "transform": {}, "coat": { "layers": [ "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "" ] } }
+              ]
+            }
+            """;
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(2);
+
+        CoatTable coats = game.Graphics!.Coats;
+        coats.Get(Find(game, 1)).Coat.Should().BeNull("nothing was painted yet, which is no mistake");
+        coats.Get(Find(game, 2)).Coat.Should().BeNull();
+        coats.Get(Find(game, 2)).File.Should().Be("Nowhere.slcoat", "it may come back");
+        coats.Get(Find(game, 3)).Layers.Should().HaveCount(3);
+        coats.Get(Find(game, 3)).Layers[2]!.Name.Should().Be("Engine/Rendering/Materials/Wood.slmat", "it is still the third");
+        coats.Get(Find(game, 4)).Layers.Should().HaveCount(15);
+        ToldAbout("Lost").Should().Contain("Nowhere.slcoat");
+        ToldAbout("Patchy").Should().Contain("Nothing.slmat");
+        ToldAbout("Thick").Should().Contain("15");
+        _builder.CountWarnings().Should().Be(3);
     }
 
     [Fact]

@@ -33,8 +33,11 @@ public sealed class DrawList
     public int[] Master = Array.Empty<int>();
     public MaterialFlags[] MaterialFlags = Array.Empty<MaterialFlags>();
 
-    /// <summary>Whether a decal lies on the part, so its laid shader draws it.</summary>
+    /// <summary>Whether a decal or paint of a coat lies on the part, so its laid shader draws it.</summary>
     public bool[] Laid = Array.Empty<bool>();
+
+    /// <summary>The coat with paint on the part, by its place among the frame's; -1 for none.</summary>
+    public int[] Coat = Array.Empty<int>();
 
     /// <summary>What the pass drawing now draws the draw with: the geometry pass its master, plain or laid, the coverage pass after it its kind.</summary>
     public int[] Group = Array.Empty<int>();
@@ -85,6 +88,7 @@ public sealed class DrawList
         Mesh[draw] = mesh;
         Material[draw] = material;
         Laid[draw] = false;
+        Coat[draw] = -1;
         Count = draw + 1;
         return draw;
     }
@@ -111,6 +115,7 @@ public sealed class DrawList
         Array.Resize(ref Master, capacity);
         Array.Resize(ref MaterialFlags, capacity);
         Array.Resize(ref Laid, capacity);
+        Array.Resize(ref Coat, capacity);
         Array.Resize(ref Group, capacity);
         Array.Resize(ref Indices, capacity);
         Array.Resize(ref FirstIndex, capacity);

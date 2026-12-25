@@ -81,7 +81,7 @@ float4 TransparentMain(VertexOutput input, bool front : SV_IsFrontFace) : SV_Tar
 
 #ifdef LAID
     // The glass keeps its own material: what is laid on it is its paint.
-    LayOnSurface(frame, input, draw, front, true, surface);
+    LayOnSurface(frame, input, draw, material, front, true, surface);
 #endif
 
     float3 normal = surface.Normal;

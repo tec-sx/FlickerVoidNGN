@@ -140,6 +140,9 @@ public sealed class GraphicsManager : IDisposable
         string[] probeExtensions = new string[] { ".slprobes" };
         ResourceType<IrradianceProbes> probeKind = ResourceType.Binary("Irradiance probes", probes, probeExtensions);
         resources.Register(probeKind);
+        CoatLoader coats = new CoatLoader();
+        ResourceType<Coat> coatKind = ResourceType.Binary("Coat", coats, new string[] { Coat.Extension });
+        resources.Register(coatKind);
     }
 
     /// <summary>A renderer for one view, such as the game's or an editor viewport's, drawing into targets of the format; dispose it before the manager.</summary>

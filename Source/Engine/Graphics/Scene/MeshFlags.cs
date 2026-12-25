@@ -20,6 +20,9 @@ public enum MeshFlags : byte
     /// <summary>Drawn black and white.</summary>
     Greyed = 8,
 
+    /// <summary>Its uv counts metres along its surface and runs on over its parts, so what is painted on it lies by them.</summary>
+    MetricUv = 16,
+
     /// <summary>
     /// Skinned as it is drawn, its skinned parts in one instanced draw with every other mesh's of the same part, material, outline
     /// and flags: for crowds, whose many poses would each take a skinning dispatch and buffers of their own.

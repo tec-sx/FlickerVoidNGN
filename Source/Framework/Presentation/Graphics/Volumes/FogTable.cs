@@ -7,7 +7,7 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>The volumes of fog, each turned with its entity.</summary>
-public sealed class FogTable : VolumeTable
+public sealed class FogTable : RenderRowTable
 {
     private FogVolume[] _fog;
 

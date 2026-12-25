@@ -51,8 +51,8 @@ public sealed class LightingManager
             Lights.SetLayer(entity, layer);
         }
 
-        MoveVolume(Fog, entity, layer);
-        MoveVolume(Indoors, entity, layer);
+        MoveRow(Fog, entity, layer);
+        MoveRow(Indoors, entity, layer);
     }
 
     /// <summary>Writes what turned active or inactive and what moved, once a frame, where no Render Manager does it as it draws.</summary>
@@ -80,11 +80,11 @@ public sealed class LightingManager
         Indoors.RemoveDestroyed(destroyed);
     }
 
-    internal static void MoveVolume(VolumeTable volumes, Entity entity, int layer)
+    internal static void MoveRow(RenderRowTable rows, Entity entity, int layer)
     {
-        if (volumes.Has(entity))
+        if (rows.Has(entity))
         {
-            volumes.SetLayer(entity, layer);
+            rows.SetLayer(entity, layer);
         }
     }
 
