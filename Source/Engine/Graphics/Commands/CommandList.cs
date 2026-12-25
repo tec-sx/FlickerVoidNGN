@@ -964,7 +964,7 @@ public sealed unsafe class CommandList : IDisposable
         return new RenderingAttachmentInfo
         {
             SType = StructureType.RenderingAttachmentInfo,
-            ImageView = texture.View,
+            ImageView = texture.TargetView,
             ImageLayout = layout,
             LoadOp = load.ToVulkan(),
             StoreOp = AttachmentStoreOp.Store,

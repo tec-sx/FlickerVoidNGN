@@ -21,6 +21,9 @@ public struct DecalDescription
     /// <summary>How many times the picture repeats across the box and up it.</summary>
     public Vector2 Tiling;
 
+    /// <summary>Whether its picture's colours are times their alpha already, as a view's drawing is.</summary>
+    public bool IsPremultiplied;
+
     public DecalDescription(Material? material, Vector3 size)
     {
         Material = material;
@@ -28,5 +31,6 @@ public struct DecalDescription
         Opacity = 1;
         Order = 0;
         Tiling = Vector2.One;
+        IsPremultiplied = false;
     }
 }

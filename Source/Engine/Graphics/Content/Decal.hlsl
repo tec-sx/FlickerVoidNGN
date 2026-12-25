@@ -16,9 +16,13 @@ struct Decal
     float Opacity;
     uint Carrier;
     float2 Tiling;
+    // Whether its picture's colours are times their alpha.
+    bool Premultiplied;
 };
 
 static const uint DecalSize = 64;
+
+static const uint PremultipliedBit = 1u << 31;
 
 static const uint MaxClusterDecals = 32;
 
@@ -32,7 +36,8 @@ Decal LoadDecal(ByteAddressBuffer frame, uint decalsOffset, uint index)
     decal.Y = frame.Load<float4>(at + 16);
     decal.Z = frame.Load<float4>(at + 32);
     uint4 rest = frame.Load4(at + 48);
-    decal.Material = rest.x;
+    decal.Material = rest.x & ~PremultipliedBit;
+    decal.Premultiplied = (rest.x & PremultipliedBit) != 0;
     decal.Opacity = asfloat(rest.y);
     decal.Carrier = rest.z;
     decal.Tiling = float2(f16tof32(rest.w), f16tof32(rest.w >> 16));

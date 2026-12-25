@@ -254,6 +254,26 @@ public sealed class RendererDecalTests : IDisposable
         RendererTestsBuilder.Pixel(pixels, Middle - 12, Middle).Should().Be(0xFF00FFFFu, "beside it the floor is yellow");
     }
 
+    [Fact]
+    public void APictureWhoseColoursAreTimesTheirAlphaLooksAsOneWhoseAreNot()
+    {
+        // Half of the light of a red of 255 is one of 188, as a picture keeps it.
+        BuildFloor();
+        MaterialHandle straight = LoadPaint("Straight", 0x800000FFu, "");
+        MaterialHandle times = LoadPaint("Times", 0x800000BCu, "");
+        DecalInstances decals = _builder.Scene.Decals;
+        int row = decals.Add(Vector3.Zero, Laid, Vector3.One, straight);
+
+        uint expected = RendererTestsBuilder.Pixel(_builder.Render(), Middle, Middle);
+        decals.Material[row] = times;
+        decals.Premultiplied[row] = true;
+        uint pixel = RendererTestsBuilder.Pixel(_builder.Render(), Middle, Middle);
+
+        RendererTestsBuilder.Red(expected).Should().BeGreaterThan(250, "red over white leaves all of the red");
+        RendererTestsBuilder.Red(pixel).Should().BeCloseTo(RendererTestsBuilder.Red(expected), 1);
+        RendererTestsBuilder.Green(pixel).Should().Be(RendererTestsBuilder.Green(expected));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(0.25f)]

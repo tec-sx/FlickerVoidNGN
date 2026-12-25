@@ -55,6 +55,35 @@ public sealed class ScreenDrawingTests
     }
 
     [Fact]
+    public void LaidItIsPaintOnWhatStandsThere()
+    {
+        // A white wall fills the picture, its face a little behind the middle of what is laid on it.
+        const string Wall = """{ "id": "0000000000000006", "name": "Wall", "transform": { "position": [0, -2, -0.3] }, "solid": { "box": [4, 4, 0.4] } },""";
+        using UIPassTestsBuilder builder = new UIPassTestsBuilder();
+        builder.Files.Add("Thin.slmat", """{ "parent": "Engine/Rendering/Masters/Painted.slmaster", "parameters": { "flatten": 0 } }""");
+        string scene = Scene.Replace("\"density\": 100", "\"density\": 100, \"material\": \"Thin.slmat\", \"laid\": 0.4").Replace("Terminal.slview", "Stencil.slview");
+        builder.WithScene(scene.Replace("\"entities\": [", "\"entities\": [ " + Wall)).Build();
+        builder.Game.Direction!.Show(Find(builder, "00000000000000c1"));
+
+        builder.Run(4);
+
+        uint[] pixels = builder.ReadView();
+        uint wall = At(pixels, 16, 4);
+        uint paint = At(pixels, 16, 32);
+        ((int)UIPassTestsBuilder.Red(wall)).Should().BeGreaterThan(60);
+        ((int)UIPassTestsBuilder.Red(paint)).Should().BeCloseTo(UIPassTestsBuilder.Red(wall), 3, "red paint takes none of the red away, however thin it is");
+        ((int)UIPassTestsBuilder.Green(paint)).Should().BeInRange(UIPassTestsBuilder.Green(wall) / 3, UIPassTestsBuilder.Green(wall) * 3 / 4, "the wall shows through it");
+        At(pixels, 48, 32).Should().Be(At(pixels, 48, 4), "nothing is painted there");
+
+        Entity entity = Find(builder, "0000000000000005");
+        builder.Game.Graphics!.Meshes.Has(entity).Should().BeFalse();
+        builder.Game.Components.Find("decal")!.Has(entity).Should().BeFalse("its scene's file says it is a screen");
+        builder.UI.Screens.Remove(entity).Should().BeTrue();
+        builder.Game.Graphics.Decals.Count.Should().Be(0);
+        builder.Run(2);
+    }
+
+    [Fact]
     public void AWrongMaterialIsToldAndTakesNothingWithIt()
     {
         using UIPassTestsBuilder builder = new UIPassTestsBuilder();

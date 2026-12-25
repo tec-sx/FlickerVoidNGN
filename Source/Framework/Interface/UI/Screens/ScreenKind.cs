@@ -9,11 +9,13 @@ namespace Straylight.Framework.UI.Screens;
 
 /// <summary>
 /// Screens in scene files: <c>"screen": { "view": "Signs/Open.slview", "size": [2, 1], "density": 200, "material": "Materials/Sign.slmat",
-/// "pointer": true }</c>, everything but the view and the size left out at will.
+/// "laid": 0.3, "pointer": true }</c>, everything but the view and the size left out at will.
 /// </summary>
 internal sealed class ScreenKind : ComponentKind
 {
     public const string Key = "screen";
+
+    private const double MostLaid = 10;
 
     private readonly WorldScreens _screens;
     private readonly float[] _size = new float[2];
@@ -23,9 +25,11 @@ internal sealed class ScreenKind : ComponentKind
     {
         Exclude("meshLook");
         Exclude("solid");
+        Exclude("decal");
         SetFiles("view", new string[] { ".slview" });
         SetFiles("material", new string[] { ".slmat" });
         SetRange("density", 1, WorldScreens.MostPixels);
+        SetRange("laid", 0, MostLaid);
         SetStart("{ \"view\": \"\", \"size\": [2, 1] }");
         _screens = screens;
     }
@@ -44,6 +48,7 @@ internal sealed class ScreenKind : ComponentKind
 
             description.Density = fields.Number("density"u8, ScreenDescription.UsualDensity);
             description.Material = fields.Text("material"u8, string.Empty);
+            description.Laid = fields.Number("laid"u8, 0);
             description.TakesPointer = fields.Switch("pointer"u8, false);
             try
             {
@@ -75,6 +80,7 @@ internal sealed class ScreenKind : ComponentKind
             writer.WriteString("material", description.Material);
         }
 
+        FieldWriter.Unless(writer, "laid", description.Laid, 0);
         if (description.TakesPointer)
         {
             writer.WriteBoolean("pointer", true);

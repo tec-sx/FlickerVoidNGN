@@ -197,6 +197,11 @@ internal sealed class DecalPass : IDisposable
         decal.Y = new Vector4(up, -Vector3.Dot(up, middle));
         decal.Z = new Vector4(toward, -Vector3.Dot(toward, middle));
         decal.Material = context.Materials.GetPlace(decals.Material[row]);
+        if (decals.Premultiplied[row])
+        {
+            decal.Material |= GpuDecal.PremultipliedBit;
+        }
+
         decal.Opacity = MathF.Min(decals.Opacity[row], 1);
         decal.Carrier = (uint)decals.Carrier[row];
         Vector2 tiling = decals.Tiling[row];

@@ -19,6 +19,7 @@ public sealed class DecalTable : RenderRowTable
     private DecalDescription[] _decal;
     private int[] _added;
     private bool[] _changed;
+    private bool[] _owned;
     private int _nextAdded;
 
     internal DecalTable(TransformManager transforms, EntityManager entities, LayerScenes scenes, MeshLookTable looks, MaterialHandle defaultMaterial)
@@ -29,26 +30,25 @@ public sealed class DecalTable : RenderRowTable
         _decal = new DecalDescription[Capacity];
         _added = new int[Capacity];
         _changed = new bool[Capacity];
+        _owned = new bool[Capacity];
     }
 
     /// <summary>A decal on an entity with a transform, over those of its order there are, or in place of the one it had.</summary>
     public void Add(Entity entity, in DecalDescription decal)
     {
-        int added = _nextAdded;
-        if (Has(entity))
-        {
-            added = _added[RowOf(entity)];
-        }
-        else
-        {
-            _nextAdded++;
-        }
+        Add(entity, in decal, false);
+    }
 
-        int row = Begin(entity);
-        _decal[row] = decal;
-        _added[row] = added;
-        _changed[row] = false;
-        AddSceneRow(row);
+    /// <summary>A decal another table makes and writes, such as a screen's: the decal kind neither writes nor removes it.</summary>
+    public void AddOwned(Entity entity, in DecalDescription decal)
+    {
+        Add(entity, in decal, true);
+    }
+
+    /// <summary>Whether another table made the decal with <see cref="AddOwned"/>.</summary>
+    public bool IsOwned(Entity entity)
+    {
+        return Has(entity) && _owned[RowOf(entity)];
     }
 
     public DecalDescription Get(Entity entity)
@@ -91,6 +91,7 @@ public sealed class DecalTable : RenderRowTable
         rows.Order[sceneRow] = decal.Order;
         rows.Added[sceneRow] = _added[row];
         rows.Tiling[sceneRow] = decal.Tiling;
+        rows.Premultiplied[sceneRow] = decal.IsPremultiplied;
         return sceneRow;
     }
 
@@ -119,6 +120,7 @@ public sealed class DecalTable : RenderRowTable
         _decal[to] = _decal[from];
         _added[to] = _added[from];
         _changed[to] = _changed[from];
+        _owned[to] = _owned[from];
         _decal[from].Material = null;
     }
 
@@ -127,6 +129,27 @@ public sealed class DecalTable : RenderRowTable
         Array.Resize(ref _decal, capacity);
         Array.Resize(ref _added, capacity);
         Array.Resize(ref _changed, capacity);
+        Array.Resize(ref _owned, capacity);
+    }
+
+    private void Add(Entity entity, in DecalDescription decal, bool isOwned)
+    {
+        int added = _nextAdded;
+        if (Has(entity))
+        {
+            added = _added[RowOf(entity)];
+        }
+        else
+        {
+            _nextAdded++;
+        }
+
+        int row = Begin(entity);
+        _decal[row] = decal;
+        _added[row] = added;
+        _changed[row] = false;
+        _owned[row] = isOwned;
+        AddSceneRow(row);
     }
 
     // What takes the decal along. One that moves by itself, as a sequence moves a painted shadow over a wall, would lie on itself

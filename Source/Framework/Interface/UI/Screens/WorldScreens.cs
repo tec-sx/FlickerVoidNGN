@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using Straylight.Engine.Graphics;
 using Straylight.Engine.Graphics.Commands;
+using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Mathematics;
 using Straylight.Framework.Elements;
 using Straylight.Framework.Entities;
@@ -14,9 +16,10 @@ using Straylight.Framework.Physics;
 namespace Straylight.Framework.UI.Screens;
 
 /// <summary>
-/// The screens in the world: entities with a view on a flat surface of their own, from scene files (<c>screen</c>) or made here. Each
-/// is brought up to date and drawn while the camera sees its front, and once before, so it is lit and mirrored where it is not seen
-/// yet. The pointer is on the nearest one that takes it and has nothing solid before it; what is pressed there is not the world's.
+/// The screens in the world: entities with a view on a flat card of their own or laid on what stands there, from scene files
+/// (<c>screen</c>) or made here. Each is brought up to date and drawn while the camera sees its front, and once before, so it is lit
+/// and mirrored where it is not seen yet. The pointer is on the nearest one that takes it and has nothing solid before it; what is
+/// pressed there is not the world's.
 /// </summary>
 public sealed class WorldScreens
 {
@@ -34,6 +37,7 @@ public sealed class WorldScreens
     private readonly GraphicsManager? _graphics;
     private readonly Dictionary<Entity, WorldScreen> _ofEntity = new Dictionary<Entity, WorldScreen>();
     private readonly List<WorldScreen> _screens = new List<WorldScreen>();
+    private TextureOverlay? _overlay;
     private WorldScreen? _over;
     private int _made;
 
@@ -103,7 +107,13 @@ public sealed class WorldScreens
         if (_render != null && _graphics != null)
         {
             _made++;
-            picture = new ScreenPicture(_graphics, _render, "Screens/" + _made, description.Material, description.Size, width, height);
+            TextureOverlay? overlay = null;
+            if (description.Laid > 0)
+            {
+                overlay = GetOverlay(_graphics);
+            }
+
+            picture = new ScreenPicture(_graphics, _render, "Screens/" + _made, in description, width, height, overlay);
         }
 
         WorldScreen screen = new WorldScreen(entity, in description, _library, width, height);
@@ -302,6 +312,22 @@ public sealed class WorldScreens
         {
             Remove(_screens[i].Entity);
         }
+
+        if (_overlay != null)
+        {
+            _overlay.Dispose();
+        }
+    }
+
+    // What lays the drawings of those that are laid into their pictures, made with the first of them.
+    private TextureOverlay GetOverlay(GraphicsManager graphics)
+    {
+        if (_overlay == null)
+        {
+            _overlay = new TextureOverlay(graphics.Device, graphics.Shaders, PixelFormat.Rgba8UNormSrgb);
+        }
+
+        return _overlay;
     }
 
     // The nearest one the ray meets from the front, unless something solid lies nearer that it is no part of.
@@ -310,12 +336,35 @@ public sealed class WorldScreens
         WorldScreen? nearest = null;
         float least = float.PositiveInfinity;
         point = default;
+        RayHit hit = default;
+        bool isAsked = false;
+        bool isMet = false;
         for (int i = 0; i < _screens.Count; i++)
         {
             WorldScreen screen = _screens[i];
+            if (!screen.TakesPointer || !_entities.IsActive(screen.Entity))
+            {
+                continue;
+            }
+
+            if (screen.Description.Laid > 0)
+            {
+                if (!isAsked)
+                {
+                    isAsked = true;
+                    isMet = _pointer.Pick(in ray, _pointer.HoverLayers, out hit);
+                }
+
+                screen.Level = 0;
+                if (isMet)
+                {
+                    screen.Level = FindLevel(screen, hit.Point);
+                }
+            }
+
             Vector2 at;
             float distance;
-            if (!screen.TakesPointer || !_entities.IsActive(screen.Entity) || !TryFindPoint(screen, in ray, out at, out distance))
+            if (!TryFindPoint(screen, in ray, out at, out distance))
             {
                 continue;
             }
@@ -329,13 +378,40 @@ public sealed class WorldScreens
             }
         }
 
-        RayHit hit;
-        if (nearest != null && _pointer.Pick(in ray, _pointer.HoverLayers, out hit) && hit.Distance < least - Depth && !IsPartOf(nearest.Entity, hit.Entity))
+        if (nearest == null)
+        {
+            return null;
+        }
+
+        if (!isAsked)
+        {
+            isMet = _pointer.Pick(in ray, _pointer.HoverLayers, out hit);
+        }
+
+        if (isMet && hit.Distance < least - Depth && !IsPartOf(nearest.Entity, hit.Entity))
         {
             return null;
         }
 
         return nearest;
+    }
+
+    // How far before the middle of a screen that is laid the solid thing at a point lies, 0 for one out of its box, which it isn't laid on.
+    private float FindLevel(WorldScreen screen, Vector3 point)
+    {
+        Matrix4x4 back;
+        if (!Matrix4x4.Invert(_transforms.GetWorld(screen.Entity), out back))
+        {
+            return 0;
+        }
+
+        float level = Vector3.Transform(point, back).Z;
+        if (MathF.Abs(level) > screen.Description.Laid * 0.5f)
+        {
+            return 0;
+        }
+
+        return level;
     }
 
     private bool IsPartOf(Entity entity, Entity whole)
@@ -348,7 +424,7 @@ public sealed class WorldScreens
         return !entity.IsNone;
     }
 
-    // Where a ray meets the plane of a screen from its front, in the views' units from the top left, beyond its edges too.
+    // Where a ray meets the plane of a screen, at its level, from its front, in the views' units from the top left, beyond its edges too.
     private bool TryFindPoint(WorldScreen screen, in Ray ray, out Vector2 point, out float distance)
     {
         point = default;
@@ -361,19 +437,20 @@ public sealed class WorldScreens
 
         Vector3 origin = Vector3.Transform(ray.Origin, back);
         Vector3 direction = Vector3.TransformNormal(ray.Direction, back);
-        if (origin.Z <= 0 || direction.Z >= 0)
+        float above = origin.Z - screen.Level;
+        if (above <= 0 || direction.Z >= 0)
         {
             return false;
         }
 
-        distance = -origin.Z / direction.Z;
+        distance = -above / direction.Z;
         Vector3 met = origin + (direction * distance);
         float density = screen.Description.Density;
         point = (screen.Views.Size * 0.5f) + (new Vector2(met.X, -met.Y) * density);
         return true;
     }
 
-    // Whether the camera shown sees the front of any of it.
+    // Whether the camera shown sees the front of any of it, or any of one that is laid, which may go round a corner.
     private bool IsSeen(WorldScreen screen)
     {
         if (!_entities.IsActive(screen.Entity))
@@ -412,7 +489,7 @@ public sealed class WorldScreens
         Vector2 down = corners[3] - corners[0];
         Vector2 least = Vector2.Min(Vector2.Min(corners[0], corners[1]), Vector2.Min(corners[2], corners[3]));
         Vector2 most = Vector2.Max(Vector2.Max(corners[0], corners[1]), Vector2.Max(corners[2], corners[3]));
-        bool isFront = (across.X * down.Y) - (across.Y * down.X) > 0;
+        bool isFront = screen.Description.Laid > 0 || (across.X * down.Y) - (across.Y * down.X) > 0;
         return isFront && most.X > 0 && most.Y > 0 && least.X < _pointer.ScreenWidth && least.Y < _pointer.ScreenHeight;
     }
 }

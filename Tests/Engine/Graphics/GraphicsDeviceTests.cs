@@ -581,6 +581,27 @@ public sealed class GraphicsDeviceTests : IDisposable
         last.Should().Equal(green);
     }
 
+    [Fact]
+    public void DrawsIntoTheFullSizeOfATextureThatHasSmallerOnes()
+    {
+        using GraphicsDevice device = CreateDevice();
+        TextureUsage usage = TextureUsage.RenderTarget | TextureUsage.ShaderRead | TextureUsage.CopyDestination | TextureUsage.CopySource;
+        TextureDescription description = new TextureDescription(4, 4, PixelFormat.Rgba8UNorm, usage, 3);
+        using GpuTexture texture = device.CreateTexture(description);
+        using CommandList commands = device.CreateCommandList();
+
+        commands.Begin();
+        GraphicsDeviceTestsBuilder.BeginRendering(commands, texture, Red);
+        commands.EndRendering();
+        commands.Barrier(texture, ResourceState.CopyDestination);
+        commands.FillMipLevels(texture);
+        commands.End();
+        device.Submit(commands);
+
+        GraphicsDeviceTestsBuilder.ReadPixels(device, texture).Should().AllBeEquivalentTo(RedPixel);
+        GraphicsDeviceTestsBuilder.ReadPixels(device, texture, mipLevel: 2).Should().Equal(RedPixel);
+    }
+
     [Theory]
     [InlineData(PixelFormat.Bc7UNormSrgb, 55, 255)]
     [InlineData(PixelFormat.Bc4UNorm, 128, 0)]

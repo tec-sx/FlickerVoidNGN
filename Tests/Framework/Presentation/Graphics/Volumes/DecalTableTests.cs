@@ -73,6 +73,31 @@ public sealed class DecalTableTests : IDisposable
     }
 
     [Fact]
+    public void ADecalAnotherTableKeepsIsNoneOfItsEntitysOwn()
+    {
+        Game game = _builder.Build();
+        Entity stain = _builder.AddEntity(Vector3.Zero);
+        Entity screen = _builder.AddEntity(Vector3.Zero);
+        DecalDescription decal = new DecalDescription(null, Vector3.One);
+        decal.IsPremultiplied = true;
+        DecalTable decals = game.Graphics!.Decals;
+        ComponentKind kind = game.Components.Find("decal")!;
+        decals.Add(stain, in decal);
+
+        decals.AddOwned(screen, in decal);
+
+        decals.Has(screen).Should().BeTrue();
+        kind.Has(screen).Should().BeFalse("a scene's file and the inspector say nothing of it");
+        kind.Has(stain).Should().BeTrue();
+        game.Graphics.GetScene(RenderLayers.World).Decals.Premultiplied[1].Should().BeTrue();
+
+        decals.Remove(stain);
+        decals.IsOwned(screen).Should().BeTrue("it took the row of the one that went");
+        decals.Add(screen, in decal);
+        kind.Has(screen).Should().BeTrue();
+    }
+
+    [Fact]
     public void ADecalLiesOnWhatTakesItAlong()
     {
         Game game = _builder.Build();

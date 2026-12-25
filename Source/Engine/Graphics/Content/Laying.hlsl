@@ -164,6 +164,11 @@ bool LayDecal(FrameData frame, Decal decal, SamplerState sampler, Place place, b
     }
 
     Paint paint = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
+    if (decal.Premultiplied)
+    {
+        paint.Color.rgb /= max(paint.Color.a, 1e-3);
+    }
+
     paint.Color.rgb *= material.Tint;
     float cover = Settled(material, paint.Color.a * share, ground.Height, paint.Height);
     if (rim < 1)

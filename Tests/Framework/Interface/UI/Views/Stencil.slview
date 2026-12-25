@@ -1,0 +1,4 @@
+<!-- A stencil's picture: thin red on its left half and nothing on its right. -->
+<Box>
+  <Box width="100" fill="#FF000099" align="left stretch"/>
+</Box>

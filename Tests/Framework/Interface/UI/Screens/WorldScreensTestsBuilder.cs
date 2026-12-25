@@ -16,6 +16,7 @@ public sealed class WorldScreensTestsBuilder : IDisposable
     public const string TerminalId = "0000000000000005";
 
     private string _more = string.Empty;
+    private float _turn;
     private string _screen = """{ "view": "Terminal.slview", "size": [2, 1], "density": 100, "pointer": true }""";
 
     public UIManagerTestsBuilder Game { get; } = new UIManagerTestsBuilder();
@@ -35,6 +36,13 @@ public sealed class WorldScreensTestsBuilder : IDisposable
         return this;
     }
 
+    /// <summary>The case and its body stand turned about the vertical from the start.</summary>
+    public WorldScreensTestsBuilder Turned(float degrees)
+    {
+        _turn = degrees * MathF.PI / 360;
+        return this;
+    }
+
     public WorldScreensTestsBuilder WithScreen(string screen)
     {
         _screen = screen;
@@ -43,12 +51,13 @@ public sealed class WorldScreensTestsBuilder : IDisposable
 
     public WorldScreensTestsBuilder Build()
     {
+        string turn = FormattableString.Invariant($"[0, {MathF.Sin(_turn)}, 0, {MathF.Cos(_turn)}]");
         Game.WithScene($$"""
             {
               "entities": [
                 { "id": "{{CameraId}}", "name": "Side", "transform": { "position": [0, 1, 10] },
                   "camera": { "projection": "orthographic", "height": 10, "near": 0.1, "far": 50 } },
-                { "id": "{{CaseId}}", "name": "Case", "transform": { "position": [0, 1, -0.25] }, "rigidBody": { "shape": { "box": [1.2, 0.7, 0.4] } } },
+                { "id": "{{CaseId}}", "name": "Case", "transform": { "position": [0, 1, -0.25], "rotation": {{turn}} }, "rigidBody": { "shape": { "box": [1.2, 0.7, 0.4] } } },
                 { "id": "{{TerminalId}}", "name": "Terminal", "parent": "{{CaseId}}", "transform": { "position": [0, 0, 0.25] }, "screen": {{_screen}} }
                 {{_more}}
               ]

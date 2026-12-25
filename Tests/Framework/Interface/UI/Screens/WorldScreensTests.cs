@@ -72,10 +72,45 @@ public sealed class WorldScreensTests : IDisposable
     }
 
     [Theory]
-    [InlineData(2, 0)]
-    [InlineData(-2, 1)]
-    public void WhatStandsBeforeItKeepsThePointerFromIt(float depth, int rings)
+    [InlineData("", 26, 1)]
+    [InlineData("", 56, 0)]
+    [InlineData(", \"laid\": 0.4", 26, 0)]
+    [InlineData(", \"laid\": 0.4", 56, 1)]
+    public void APressLandsWhereItIsSeen(string laid, float right, int rings)
     {
+        // Laid it lies on the case's face, 15 cm before its middle, which at a slant is seen farther to the right.
+        _yard.WithScreen("""{ "view": "Terminal.slview", "size": [2, 1], "density": 100, "pointer": true""" + laid + " }").Turned(60).Build();
+
+        _yard.Game.Click(640 + right, ButtonY);
+
+        _yard.Bell.Rings.Should().Be(rings);
+    }
+
+    [Fact]
+    public void LaidOnWhatHasNoBodyItIsPressedAtItsMiddle()
+    {
+        _yard.With("""{ "id": "0000000000000006", "name": "Air", "transform": { "position": [4, 1, 0] }, "screen": { "view": "Terminal.slview", "size": [2, 1], "density": 100, "laid": 0.4, "pointer": true } }""").Build();
+        TerminalModel bell = new TerminalModel();
+        _yard.Screens.Get(_yard.Game.Find("0000000000000006"))!.Model = bell;
+        _yard.Game.Frame();
+
+        _yard.Game.Click(ButtonX + (4 * 72), ButtonY);
+
+        bell.Rings.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(2, false, 0)]
+    [InlineData(-2, false, 1)]
+    [InlineData(2, true, 0)]
+    [InlineData(-2, true, 1)]
+    public void WhatStandsBeforeItKeepsThePointerFromIt(float depth, bool laid, int rings)
+    {
+        if (laid)
+        {
+            _yard.WithScreen("""{ "view": "Terminal.slview", "size": [2, 1], "density": 100, "laid": 0.4, "pointer": true }""");
+        }
+
         _yard.With($$"""{ "id": "0000000000000006", "name": "Crate", "transform": { "position": [0.6, 0.7, {{depth}}] }, "rigidBody": { "shape": { "box": [0.3, 0.3, 0.3] } } }""").Build();
 
         _yard.Game.Click(ButtonX, ButtonY);
@@ -169,6 +204,20 @@ public sealed class WorldScreensTests : IDisposable
         _yard.Screens.Updated.Should().Be(1, "a part of it is in the picture");
 
         _yard.Move(WorldScreensTestsBuilder.CaseId, new Vector3(0, 1, 0), 180);
+        _yard.Game.Run(0.05f);
+        _yard.Screens.Updated.Should().Be(0);
+    }
+
+    [Fact]
+    public void LaidItIsBroughtUpToDateFromBehindTooAsItMayLieRoundACorner()
+    {
+        _yard.WithScreen("""{ "view": "Terminal.slview", "size": [2, 1], "density": 100, "laid": 0.4 }""").Build();
+
+        _yard.Move(WorldScreensTestsBuilder.CaseId, new Vector3(0, 1, 0), 120);
+        _yard.Game.Run(0.05f);
+        _yard.Screens.Updated.Should().Be(1);
+
+        _yard.Move(WorldScreensTestsBuilder.CaseId, new Vector3(20, 1, 0));
         _yard.Game.Run(0.05f);
         _yard.Screens.Updated.Should().Be(0);
     }

@@ -39,6 +39,9 @@ public sealed class DecalInstances
     /// <summary>What takes the decal along: it lies only on meshes whose <see cref="MeshInstances.Carrier"/> is the same.</summary>
     public int[] Carrier = Array.Empty<int>();
 
+    /// <summary>Whether its picture's colours are times their alpha already, as a drawing's are that others are laid over.</summary>
+    public bool[] Premultiplied = Array.Empty<bool>();
+
     private int _added;
 
     /// <summary>Adds a row that shows its whole picture once, in order 0, on what stands in the world, and returns it so the caller can set the rest.</summary>
@@ -60,6 +63,7 @@ public sealed class DecalInstances
         _added++;
         Tiling[row] = Vector2.One;
         Carrier[row] = 0;
+        Premultiplied[row] = false;
         return row;
     }
 
@@ -89,6 +93,7 @@ public sealed class DecalInstances
         Added[row] = Added[last];
         Tiling[row] = Tiling[last];
         Carrier[row] = Carrier[last];
+        Premultiplied[row] = Premultiplied[last];
         Count = last;
     }
 
@@ -122,6 +127,7 @@ public sealed class DecalInstances
         TableArrays.Resize(ref Added, rows);
         TableArrays.Resize(ref Tiling, rows);
         TableArrays.Resize(ref Carrier, rows);
+        TableArrays.Resize(ref Premultiplied, rows);
     }
 
     public void CopyFrom(DecalInstances other)
@@ -139,6 +145,7 @@ public sealed class DecalInstances
         TableArrays.Copy(other.Added, ref Added, count);
         TableArrays.Copy(other.Tiling, ref Tiling, count);
         TableArrays.Copy(other.Carrier, ref Carrier, count);
+        TableArrays.Copy(other.Premultiplied, ref Premultiplied, count);
         Count = count;
         _added = other._added;
     }

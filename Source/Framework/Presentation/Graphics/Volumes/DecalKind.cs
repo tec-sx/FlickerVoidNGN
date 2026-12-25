@@ -100,9 +100,10 @@ internal sealed class DecalKind : ComponentKind
         writer.WriteEndObject();
     }
 
+    // A decal another table owns, such as a screen's, is written by that table's kind.
     public override bool Has(Entity entity)
     {
-        return _decals.Has(entity);
+        return _decals.Has(entity) && !_decals.IsOwned(entity);
     }
 
     public override void Remove(Entity entity)

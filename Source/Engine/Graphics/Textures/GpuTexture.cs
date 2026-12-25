@@ -27,6 +27,9 @@ public sealed unsafe class GpuTexture : IDisposable
     internal readonly long MemorySize;
     internal readonly ImageView View;
 
+    /// <summary>The top level, to draw into; <see cref="View"/> itself for a texture of one level.</summary>
+    internal readonly ImageView TargetView;
+
     /// <summary>The top level, for shader writes; default when the texture has no <see cref="TextureUsage.ShaderWrite"/>.</summary>
     internal readonly ImageView StorageView;
 
@@ -118,6 +121,12 @@ public sealed unsafe class GpuTexture : IDisposable
 
         Aspect = description.Format.GetAspect();
         View = CreateView(description.MipLevels);
+        TargetView = View;
+        if (description.MipLevels > 1 && (description.Usage & TextureUsage.RenderTarget) != 0)
+        {
+            TargetView = CreateView(1);
+        }
+
         bool read = (description.Usage & TextureUsage.ShaderRead) != 0;
         bool write = (description.Usage & TextureUsage.ShaderWrite) != 0;
         if (read || write)
@@ -147,6 +156,7 @@ public sealed unsafe class GpuTexture : IDisposable
         Handle = image;
         Aspect = description.Format.GetAspect();
         View = CreateView(1);
+        TargetView = View;
         device.SetName(ObjectType.Image, image.Handle, description.Name);
     }
 
@@ -161,6 +171,11 @@ public sealed unsafe class GpuTexture : IDisposable
         _disposed = true;
         GraphicsDevice device = _device;
         device.ReleaseLater(ReleaseKind.ImageView, View.Handle);
+        if (TargetView.Handle != View.Handle)
+        {
+            device.ReleaseLater(ReleaseKind.ImageView, TargetView.Handle);
+        }
+
         if (StorageView.Handle != 0)
         {
             device.ReleaseLater(ReleaseKind.ImageView, StorageView.Handle);

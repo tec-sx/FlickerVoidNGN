@@ -24,6 +24,9 @@ public sealed class WorldScreen
     /// <summary>What it is drawn with, or null where nothing is drawn.</summary>
     internal ScreenPicture? Picture;
 
+    /// <summary>How far before its middle what the pointer is on lies: 0 on a flat card, for one that is laid what it lies on there.</summary>
+    internal float Level;
+
     /// <summary>Whether its views were brought up to date this frame, and in any.</summary>
     internal bool IsUpdated;
     internal bool WasUpdated;
