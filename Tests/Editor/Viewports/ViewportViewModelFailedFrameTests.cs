@@ -5,7 +5,6 @@ using Straylight.Engine.Services.Logging;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelFailedFrameTests : IDisposable
 {
     private readonly ViewportViewModelGreyboxTestsBuilder _builder = new ViewportViewModelGreyboxTestsBuilder();

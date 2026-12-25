@@ -5,7 +5,6 @@ using Straylight.Editor.Tests;
 
 namespace Straylight.Editor.Assets.Tests.Models;
 
-[Collection(GameCollection.Name)]
 public sealed class ModelPreviewTests : IDisposable
 {
     private readonly ModelPreviewTestsBuilder _builder = new ModelPreviewTestsBuilder();

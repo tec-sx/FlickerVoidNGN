@@ -9,7 +9,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor.Core.Tests.Music;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class ListenerAreasTests : IDisposable
 {
     private readonly ListenerAreasTestsBuilder _builder = new ListenerAreasTestsBuilder();

@@ -15,7 +15,6 @@ using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelSaveTests : IDisposable
 {
     private readonly MainWindowViewModelTestsBuilder _builder = new MainWindowViewModelTestsBuilder();

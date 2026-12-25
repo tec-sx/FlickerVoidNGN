@@ -59,12 +59,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
     /// <summary>What it can do beyond what every Vulkan 1.3 GPU does.</summary>
     public readonly GraphicsFeatures Features;
 
-    /// <summary>
-    /// The format with depth and a stencil the GPU draws into: <see cref="PixelFormat.Depth24UNormStencil8"/> where it has it, else
-    /// <see cref="PixelFormat.Depth32FloatStencil8"/> (AMD's GPUs keep no 24-bit depth).
-    /// </summary>
-    public readonly PixelFormat StencilFormat;
-
     /// <summary>The most texels a sampler blends along a slant on this GPU (anisotropic filtering); 1 where it has none.</summary>
     public readonly float MaxAnisotropy = 1;
 
@@ -168,7 +162,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 WaitTimeout *= SoftwarePatience;
             }
 
-            StencilFormat = ChooseStencilFormat(PhysicalDevice);
             PhysicalDeviceFeatures has;
             Vk.GetPhysicalDeviceFeatures(PhysicalDevice, out has);
             if (has.SamplerAnisotropy && !options.WithoutAnisotropy)
@@ -1590,18 +1583,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
         }
     }
 
-    private PixelFormat ChooseStencilFormat(PhysicalDevice device)
-    {
-        FormatProperties properties;
-        Vk.GetPhysicalDeviceFormatProperties(device, Format.D24UnormS8Uint, out properties);
-        if ((properties.OptimalTilingFeatures & FormatFeatureFlags.DepthStencilAttachmentBit) != 0)
-        {
-            return PixelFormat.Depth24UNormStencil8;
-        }
-
-        return PixelFormat.Depth32FloatStencil8;
-    }
-
     private void Release(in PendingRelease release)
     {
         ulong handle = release.Handle;
@@ -1645,12 +1626,6 @@ public sealed unsafe class GraphicsDevice : IDisposable
                 break;
             case ReleaseKind.AccelerationStructureSlot:
                 Bindless.AccelerationStructures!.Free((int)handle);
-                break;
-            case ReleaseKind.RenderPass:
-                Vk.DestroyRenderPass(Handle, new RenderPass(handle), null);
-                break;
-            case ReleaseKind.Framebuffer:
-                Vk.DestroyFramebuffer(Handle, new Framebuffer(handle), null);
                 break;
             case ReleaseKind.Semaphore:
                 Vk.DestroySemaphore(Handle, new VkSemaphore(handle), null);

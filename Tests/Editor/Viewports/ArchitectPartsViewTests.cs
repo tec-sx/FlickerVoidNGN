@@ -13,7 +13,6 @@ using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ArchitectPartsViewTests : IDisposable
 {
     private readonly ArchitectPartsViewTestsBuilder _builder = new ArchitectPartsViewTestsBuilder();

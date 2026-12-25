@@ -152,19 +152,12 @@ public sealed unsafe class GpuPipeline : IDisposable
         }
 
         Format depthFormat = description.DepthFormat.ToVulkan();
-        Format stencilFormat = Format.Undefined;
-        if (description.DepthFormat.HasStencil())
-        {
-            stencilFormat = depthFormat;
-        }
-
         PipelineRenderingCreateInfo rendering = new PipelineRenderingCreateInfo
         {
             SType = StructureType.PipelineRenderingCreateInfo,
             ColorAttachmentCount = (uint)colorCount,
             PColorAttachmentFormats = colorFormats,
             DepthAttachmentFormat = depthFormat,
-            StencilAttachmentFormat = stencilFormat,
         };
 
         // Vertices come from bindless buffers, so there is no vertex input.

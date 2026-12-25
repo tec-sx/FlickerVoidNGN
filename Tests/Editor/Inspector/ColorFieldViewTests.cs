@@ -12,7 +12,6 @@ using Straylight.Editor.Inspector;
 
 namespace Straylight.Editor.Tests.Inspector;
 
-[Collection(GameCollection.Name)]
 public sealed class ColorFieldViewTests
 {
     private readonly UndoHistory _history = new UndoHistory();

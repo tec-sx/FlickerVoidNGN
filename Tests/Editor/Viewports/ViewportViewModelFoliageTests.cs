@@ -11,7 +11,6 @@ using Straylight.Extensions.Foliage.Placing;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelFoliageTests : IDisposable
 {
     private static readonly Vector2 Beside = ViewportViewModelLandscapeTestsBuilder.Middle + new Vector2(120, 0);

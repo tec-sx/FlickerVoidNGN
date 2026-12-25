@@ -9,7 +9,6 @@ using Straylight.Extensions.Senses.Awareness;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelSensesTests : IDisposable
 {
     private readonly ViewportViewModelSensesTestsBuilder _builder = new ViewportViewModelSensesTestsBuilder();

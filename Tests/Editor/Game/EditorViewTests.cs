@@ -8,7 +8,6 @@ using Straylight.Engine.Graphics.Rendering;
 
 namespace Straylight.Editor.Tests.Game;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class EditorViewTests : IDisposable
 {
     private readonly EditorViewTestsBuilder _builder = new EditorViewTestsBuilder();

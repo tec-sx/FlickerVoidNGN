@@ -7,7 +7,6 @@ using Straylight.Engine.Sound;
 
 namespace Straylight.Editor.Core.Tests.Music;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class MusicPreviewTests : IDisposable
 {
     private readonly MusicPreviewTestsBuilder _builder = new MusicPreviewTestsBuilder();

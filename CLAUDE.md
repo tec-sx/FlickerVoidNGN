@@ -21,8 +21,8 @@ The tools (`Source/Tools`: Builder, ShaderCompiler, Blender, ViewGenerator, whic
 
 - .NET 10, C#. Release builds are NativeAOT for x86-64-v3 (AVX2, nothing older than 2016), so avoid reflection and use source-generated JSON.
 - Vulkan 1.3 through Silk.NET, on Windows and Linux. Shaders are HLSL compiled by DXC to SPIR-V by the content build, and a `.hlsl` is compiled only through a `.slshader` beside it.
-- Jolt (JoltPhysicsSharp), Recast (DotRecast), NoesisGUI for the game's interface, Dear ImGui (Hexa.NET.ImGui) for debug panels, Steam Audio, and DLSS (`Source/Native/Dlss`).
-- File types use `sl` extensions (`.slscene`, `.slcharacter`, `.slenv`…). Text files are JSON, with comments and trailing commas allowed (`JsonFiles`).
+- Jolt (JoltPhysicsSharp), Recast (DotRecast), Dear ImGui (Hexa.NET.ImGui) for debug panels, Steam Audio, and DLSS (`Source/Native/Dlss`).
+- File types use `sl` extensions (`.slscene`, `.slcharacter`, `.slenv`…). Text files are JSON, with comments and trailing commas allowed (`JsonFiles`), but for the interface's own markup and styles (`.slview`, `.slstyle`; `Docs/Framework.md`, Elements).
 - Reuse .NET, these libraries and open source (Stride, MIT) before writing our own. List what you copy in `THIRD-PARTY-NOTICES.md`.
 
 ## Code rules

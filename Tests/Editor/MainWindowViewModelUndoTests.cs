@@ -23,7 +23,6 @@ using Straylight.Editor.Tests.Documents;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelUndoTests : IDisposable
 {
     private readonly MainWindowViewModelTestsBuilder _builder = new MainWindowViewModelTestsBuilder();

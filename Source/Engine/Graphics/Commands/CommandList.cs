@@ -379,11 +379,6 @@ public sealed unsafe class CommandList : IDisposable
         Extent2D extent = new Extent2D((uint)texture.Description.Width, (uint)texture.Description.Height);
         RenderingInfo info = CreateRenderingInfo(extent, colorTargets.Length, colors);
         info.PDepthAttachment = &depth;
-        if (texture.Description.Format.HasStencil())
-        {
-            info.PStencilAttachment = &depth;
-        }
-
         _vk.CmdBeginRendering(Handle, &info);
         _drawing = true;
     }

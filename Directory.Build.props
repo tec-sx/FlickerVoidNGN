@@ -8,8 +8,6 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <RootNamespace>$(MSBuildProjectName)</RootNamespace>
-    <!-- Noesis.GUI's package also carries assets for Windows 10 RIDs, which .NET no longer looks for; its win-x64 ones are used. -->
-    <NoWarn>$(NoWarn);NETSDK1206</NoWarn>
   </PropertyGroup>
   <!-- NativeAOT builds for x64 use AVX2, FMA and BMI (x86-64-v3: Intel processors since 2013, AMD since 2015); vector code such as
        pose blending runs about twice as fast with them. -->

@@ -11,7 +11,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelTransformTests : IDisposable
 {
     private readonly ViewportViewModelTransformTestsBuilder _builder = new ViewportViewModelTransformTestsBuilder();

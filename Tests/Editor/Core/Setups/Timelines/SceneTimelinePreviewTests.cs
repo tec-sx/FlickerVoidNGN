@@ -3,7 +3,6 @@ using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Core.Tests.Setups.Timelines;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class SceneTimelinePreviewTests : IDisposable
 {
     private readonly SceneTimelinePreviewTestsBuilder _builder = new SceneTimelinePreviewTestsBuilder();

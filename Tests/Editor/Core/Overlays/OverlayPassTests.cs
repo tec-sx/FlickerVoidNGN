@@ -4,7 +4,6 @@ using Straylight.Editor.Core.Overlays;
 
 namespace Straylight.Editor.Core.Tests.Overlays;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class OverlayPassTests : IDisposable
 {
     private const int Size = OverlayPassTestsBuilder.TargetSize;

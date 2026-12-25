@@ -13,7 +13,6 @@ using Straylight.Editor.Inspector;
 
 namespace Straylight.Editor.Tests.Inspector;
 
-[Collection(GameCollection.Name)]
 public sealed class InspectorViewTests : IDisposable
 {
     private readonly InspectorViewTestsBuilder _builder = new InspectorViewTestsBuilder();

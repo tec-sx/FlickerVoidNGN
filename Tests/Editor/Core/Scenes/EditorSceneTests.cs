@@ -11,7 +11,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor.Core.Tests.Scenes;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class EditorSceneTests : IDisposable
 {
     private const string Yard = "Scenes/Yard.slscene";

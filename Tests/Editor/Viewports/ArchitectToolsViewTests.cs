@@ -14,7 +14,6 @@ using Straylight.Extensions.Architect.Plans;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ArchitectToolsViewTests : IDisposable
 {
     private readonly ArchitectToolsViewTestsBuilder _builder = new ArchitectToolsViewTestsBuilder();

@@ -6,7 +6,6 @@ using Straylight.Editor.Core.Overlays;
 
 namespace Straylight.Editor.Core.Tests.Overlays;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class EditorIconsTests : IDisposable
 {
     private const int Width = EditorIconsTestsBuilder.Width;

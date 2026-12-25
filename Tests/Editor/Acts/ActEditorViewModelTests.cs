@@ -13,7 +13,6 @@ using Straylight.Framework.Animation.Timelines;
 
 namespace Straylight.Editor.Tests.Acts;
 
-[Collection(GameCollection.Name)]
 public sealed class ActEditorViewModelTests : IDisposable
 {
     // One second in, two that go round and one out.

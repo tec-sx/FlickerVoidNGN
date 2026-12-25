@@ -10,7 +10,6 @@ using Straylight.Editor.Vehicles;
 
 namespace Straylight.Editor.Core.Tests.Vehicles;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class VehicleStageTests : IDisposable
 {
     private const int Width = 800;

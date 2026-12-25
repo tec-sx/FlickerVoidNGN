@@ -13,7 +13,6 @@ using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelDockTests : IDisposable
 {
     private const string DayFile = "Light/Yard.slenv";

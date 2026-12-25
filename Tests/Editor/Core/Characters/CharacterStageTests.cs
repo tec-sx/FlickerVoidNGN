@@ -6,7 +6,6 @@ using Straylight.Engine.Graphics.Scene;
 
 namespace Straylight.Editor.Core.Tests.Characters;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class CharacterStageTests : IDisposable
 {
     private readonly CharacterStageTestsBuilder _builder = new CharacterStageTestsBuilder();

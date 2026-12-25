@@ -35,10 +35,6 @@
     <PackageVersion Include="Silk.NET.Direct3D.Compilers" Version="2.23.0" />
     <PackageVersion Include="Vortice.Dxc.Native" Version="1.0.6" />
   </ItemGroup>
-  <ItemGroup Label="Ui">
-    <!-- NoesisGUI (Indie licence: free to evaluate, a key per project below its revenue limit). Its package lists Windows 10 RIDs. -->
-    <PackageVersion Include="Noesis.GUI" Version="4.0.1.18263" />
-  </ItemGroup>
   <ItemGroup Label="Editor">
     <!-- The editor's; move the Avalonia packages together. -->
     <PackageVersion Include="Avalonia" Version="12.1.6" />
