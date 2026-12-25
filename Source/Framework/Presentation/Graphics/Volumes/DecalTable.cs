@@ -1,0 +1,165 @@
+using System;
+using System.Numerics;
+using Straylight.Engine.Graphics.Materials;
+using Straylight.Engine.Graphics.Scene;
+using Straylight.Framework.Entities;
+using Straylight.Framework.Graphics.Looks;
+using Straylight.Framework.Graphics.Views;
+
+namespace Straylight.Framework.Graphics.Volumes;
+
+/// <summary>
+/// The decals entities carry, each turned with its entity: it lies on what is taken along by the same thing as itself
+/// (<see cref="TransformManager.GetCarrier"/>), so one on a car's door goes with the door and is on nothing the car drives over.
+/// </summary>
+public sealed class DecalTable : VolumeTable
+{
+    private readonly MeshLookTable _looks;
+    private readonly MaterialHandle _default;
+    private DecalDescription[] _decal;
+    private int[] _added;
+    private bool[] _changed;
+    private int _nextAdded;
+
+    internal DecalTable(TransformManager transforms, EntityManager entities, LayerScenes scenes, MeshLookTable looks, MaterialHandle defaultMaterial)
+        : base(transforms, entities, scenes)
+    {
+        _looks = looks;
+        _default = defaultMaterial;
+        _decal = new DecalDescription[Capacity];
+        _added = new int[Capacity];
+        _changed = new bool[Capacity];
+    }
+
+    /// <summary>A decal on an entity with a transform, over those of its order there are, or in place of the one it had.</summary>
+    public void Add(Entity entity, in DecalDescription decal)
+    {
+        int added = _nextAdded;
+        if (Has(entity))
+        {
+            added = _added[RowOf(entity)];
+        }
+        else
+        {
+            _nextAdded++;
+        }
+
+        int row = Begin(entity);
+        _decal[row] = decal;
+        _added[row] = added;
+        _changed[row] = false;
+        AddSceneRow(row);
+    }
+
+    public DecalDescription Get(Entity entity)
+    {
+        return _decal[RowOf(entity)];
+    }
+
+    /// <summary>How much of it there is, from 0 to 1. Saves keep it.</summary>
+    public void SetOpacity(Entity entity, float opacity)
+    {
+        int row = RowOf(entity);
+        _decal[row].Opacity = opacity;
+        _changed[row] = true;
+        int sceneRow = GetRow(entity);
+        if (sceneRow >= 0)
+        {
+            int layer = GetLayer(entity);
+            Scenes.Find(layer)!.Decals.Opacity[sceneRow] = opacity;
+        }
+    }
+
+    /// <summary>Whether its opacity was set since it was read, so a save keeps it.</summary>
+    internal bool WasChanged(Entity entity)
+    {
+        return _changed[RowOf(entity)];
+    }
+
+    private protected override int AddTo(RenderScene scene, Entity entity, int row)
+    {
+        ref readonly DecalDescription decal = ref _decal[row];
+        MaterialHandle material = _default;
+        if (decal.Material is not null)
+        {
+            material = decal.Material.Handle;
+        }
+
+        DecalInstances rows = scene.Decals;
+        int sceneRow = rows.Add(Vector3.Zero, Quaternion.Identity, decal.Size, material);
+        rows.Opacity[sceneRow] = decal.Opacity;
+        rows.Order[sceneRow] = decal.Order;
+        rows.Added[sceneRow] = _added[row];
+        rows.Tiling[sceneRow] = decal.Tiling;
+        return sceneRow;
+    }
+
+    private protected override void Write(int row, Entity entity, RenderScene scene, int sceneRow)
+    {
+        Vector3 position = Transforms.GetWorldPosition(entity);
+        Quaternion rotation = Transforms.GetWorldRotation(entity);
+        scene.Decals.Place(sceneRow, position, rotation, _decal[row].Size);
+        Entity carrier = FindCarrier(entity);
+        scene.Decals.Carrier[sceneRow] = (int)carrier.Value;
+    }
+
+    private protected override int RemoveFrom(RenderScene scene, int sceneRow)
+    {
+        int last = scene.Decals.Count - 1;
+        scene.Decals.Remove(sceneRow);
+        return last;
+    }
+
+    private protected override void MoveRow(int from, int to)
+    {
+        _decal[to] = _decal[from];
+        _added[to] = _added[from];
+        _changed[to] = _changed[from];
+        _decal[from].Material = null;
+    }
+
+    private protected override void Grow(int capacity)
+    {
+        Array.Resize(ref _decal, capacity);
+        Array.Resize(ref _added, capacity);
+        Array.Resize(ref _changed, capacity);
+    }
+
+    // What takes the decal along. One that moves by itself, as a sequence moves a painted shadow over a wall, would lie on itself
+    // alone: with nothing to see there it lies on what it hangs on.
+    private Entity FindCarrier(Entity entity)
+    {
+        Entity carrier = Transforms.GetCarrier(entity);
+        if (carrier != entity || IsSeen(entity))
+        {
+            return carrier;
+        }
+
+        Entity parent = Transforms.GetParent(entity);
+        if (parent.IsNone)
+        {
+            return Entity.None;
+        }
+
+        return Transforms.GetCarrier(parent);
+    }
+
+    // Whether the entity or any under it has a look.
+    private bool IsSeen(Entity entity)
+    {
+        if (_looks.Has(entity))
+        {
+            return true;
+        }
+
+        for (Entity child = Transforms.GetFirstChild(entity); !child.IsNone; child = Transforms.GetNextSibling(child))
+        {
+            if (IsSeen(child))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

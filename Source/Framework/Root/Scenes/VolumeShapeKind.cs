@@ -8,8 +8,8 @@ namespace Straylight.Framework.Scenes;
 
 /// <summary>
 /// Volumes in scene files: <c>"volume": { "shape": "box", "size": [4, 3, 4] }</c> (shape <c>box</c> or <c>ball</c>, the size whole and
-/// centred on the entity). It means nothing alone: the entity's <c>fog</c>, <c>indoor</c>, <c>probes</c> and <c>trigger</c> rows take
-/// its shape, so read before them. Not saved: nothing about a volume changes while playing.
+/// centred on the entity). It means nothing alone: the entity's <c>fog</c>, <c>indoor</c>, <c>probes</c>, <c>decal</c> and
+/// <c>trigger</c> rows take its shape, so read before them. Not saved: nothing about a volume changes while playing.
 /// </summary>
 public sealed class VolumeShapeKind : ComponentKind
 {

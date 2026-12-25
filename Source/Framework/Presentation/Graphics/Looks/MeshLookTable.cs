@@ -363,6 +363,7 @@ public sealed class MeshLookTable
             ref readonly Matrix4x4 world = ref worlds[place];
             rows.World[sceneRow] = world;
             WriteBounds(rows, sceneRow, LocalBounds(row), in world);
+            rows.Carrier[sceneRow] = (int)_transforms.GetCarrier(entity).Value;
             _movedStamp[row] = stamp;
             written++;
         }
@@ -550,6 +551,7 @@ public sealed class MeshLookTable
         int sceneRow = rows.Add((int)entity.Value, in world, Shown(row), in bounds);
         rows.Flags[sceneRow] = _flags[row];
         rows.Outline[sceneRow] = OutlineOf(entity);
+        rows.Carrier[sceneRow] = (int)_transforms.GetCarrier(entity).Value;
         _sceneRow[row] = sceneRow;
         _owners.Set(layer, sceneRow, row);
         _poseVersion[row] = -1;
@@ -580,6 +582,7 @@ public sealed class MeshLookTable
             rows.Outline[sceneRow] = rows.Outline[last];
             rows.Pose[sceneRow] = rows.Pose[last];
             rows.Method[sceneRow] = rows.Method[last];
+            rows.Carrier[sceneRow] = rows.Carrier[last];
             int owner = _owners.Get(layer, last);
             _owners.Set(layer, sceneRow, owner);
             _sceneRow[owner] = sceneRow;

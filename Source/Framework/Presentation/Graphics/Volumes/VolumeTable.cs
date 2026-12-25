@@ -6,8 +6,8 @@ using Straylight.Framework.Graphics.Views;
 namespace Straylight.Framework.Graphics.Volumes;
 
 /// <summary>
-/// Boxes that change how what is in them is drawn, one of a kind an entity: <see cref="FogTable"/>, <see cref="IndoorTable"/> and
-/// <see cref="ProbeTable"/>, so one volume may be all three. Each is a row of its layer's render scene, kept in step as the looks'
+/// Boxes that change how what is in them is drawn, one of a kind an entity: <see cref="FogTable"/>, <see cref="IndoorTable"/>,
+/// <see cref="ProbeTable"/> and <see cref="DecalTable"/>, so one volume may be all of them. Each is a row of its layer's render scene, kept in step as the looks'
 /// are; an inactive entity's volume leaves the scene until it is active again. Pattern: data-oriented table.
 /// </summary>
 public abstract class VolumeTable

@@ -5,7 +5,7 @@ namespace Straylight.Framework.Entities;
 
 /// <summary>
 /// The volumes of the loaded entities: one shape each, which the other rows of the entity give a meaning (fog, an indoor room,
-/// probes, a trigger and what listens to it), so one box can be several things at once. Read before every row that uses it.
+/// probes, a decal, a trigger and what listens to it), so one box can be several things at once. Read before every row that uses it.
 /// </summary>
 public sealed class VolumeShapes
 {

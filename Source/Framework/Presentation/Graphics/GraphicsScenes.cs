@@ -86,6 +86,26 @@ internal sealed class GraphicsScenes
         return _materials.ToArray();
     }
 
+    /// <summary>The material the row names under <c>material</c>; null, for the default, when it names none or, with the problem told, one that can't be read.</summary>
+    public Material? ReadMaterial(FieldReader fields, SceneContext context, int index)
+    {
+        string path = fields.Text("material"u8, "");
+        if (path.Length == 0)
+        {
+            return null;
+        }
+
+        Material? material;
+        string? problem;
+        if (!_resources.TryLoad<Material>(path, out material, out problem))
+        {
+            context.Problem(index, "its material " + path + " can't be read: " + problem + " It draws with the default.");
+            return null;
+        }
+
+        return material;
+    }
+
     public void WriteMesh(Utf8JsonWriter writer, Mesh mesh)
     {
         string? source;

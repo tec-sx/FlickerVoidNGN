@@ -5,6 +5,7 @@ using Straylight.Engine.Graphics.Meshes;
 using Straylight.Engine.Graphics.Scene;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics.Views;
+using Straylight.Framework.Graphics.Volumes;
 using Straylight.Framework.Saves;
 
 namespace Straylight.Framework.Graphics.Tests;
@@ -30,7 +31,9 @@ public sealed class GraphicsScenesTests : IDisposable
             { "id": "0000000000000007", "name": "Light", "transform": { "position": [0, 1.5, 0] },
               "volume": { "size": [6, 3, 6] }, "probes": { "counts": [3, 2, 3] } },
             { "id": "0000000000000008", "name": "Grass", "transform": { "position": [5, 0, 0] },
-              "instanceBatch": { "mesh": "Models/Arm.glb", "minScale": 0.8, "maxScale": 1.2, "copies": [ [0, 0, 1, 0, 0.5], [1, 0, 0, 90, 1] ] } }
+              "instanceBatch": { "mesh": "Models/Arm.glb", "minScale": 0.8, "maxScale": 1.2, "copies": [ [0, 0, 1, 0, 0.5], [1, 0, 0, 90, 1] ] } },
+            { "id": "0000000000000009", "name": "Label", "parent": "0000000000000001", "transform": { "position": [0, 1, 0] },
+              "volume": { "size": [2, 1, 0.5] }, "decal": { "material": "Engine/Rendering/Materials/Wood.slmat", "opacity": 0.5, "order": 2, "tiling": [3, 1] } }
           ]
         }
         """;
@@ -75,6 +78,69 @@ public sealed class GraphicsScenesTests : IDisposable
         copies[0].Position.Should().Be(new Vector3(5, 0, 1));
         copies[1].Turn.Should().BeApproximately(MathF.PI / 2, 0.03f);
         scene.InstanceBatches.MinScale[0].Should().Be(0.8f);
+        scene.Decals.Count.Should().Be(1);
+        new Vector3(scene.Decals.X[0], scene.Decals.Y[0], scene.Decals.Z[0]).Should().Be(new Vector3(1, 1, 0), "it hangs on the cart");
+        scene.Decals.Size[0].Should().Be(new Vector3(2, 1, 0.5f), "it fills its volume");
+        scene.Decals.Opacity[0].Should().Be(0.5f);
+        scene.Decals.Order[0].Should().Be(2);
+        scene.Decals.Tiling[0].Should().Be(new Vector2(3, 1));
+        graphics.Decals.Get(Find(game, 9)).Material!.Name.Should().Be("Engine/Rendering/Materials/Wood.slmat");
+        _builder.CountWarnings().Should().Be(0);
+    }
+
+    [Fact]
+    public void ADecalInASceneIsDrawnOnTheFloorUnderIt()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000001", "name": "Floor", "transform": { "position": [0, -1, 0] }, "solid": { "box": [4, 1, 4] } },
+                { "id": "0000000000000002", "name": "Stain", "transform": { "position": [1, 0, 0], "rotation": [-0.70710677, 0, 0, 0.70710677] },
+                  "volume": { "size": [1, 1, 0.5] }, "decal": { "material": "Stain.slmat" } }
+              ]
+            }
+            """;
+        _builder.Files.Add("Stain.slmat", """{ "parent": "Engine/Rendering/Masters/Painted.slmaster", "parameters": { "tint": [1, 0, 0] } }""");
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(4);
+
+        uint[] pixels = _builder.ReadPixels(game.Graphics!.MainView.Target!);
+        uint stained = pixels[(32 * RenderManagerTestsBuilder.Size) + 48];
+        uint bare = pixels[(32 * RenderManagerTestsBuilder.Size) + 16];
+        Red(stained).Should().BeGreaterThan(Green(stained) + 40, "the stain is red");
+        Math.Abs(Red(bare) - Green(bare)).Should().BeLessThan(20, "the floor beside it is not");
+        game.Graphics.MainView.Renderer.Statistics.DecalsDrawn.Should().Be(1);
+    }
+
+    [Fact]
+    public void AWrongValueOfADecalIsToldAndLeftOut()
+    {
+        string scene = """
+            {
+              "entities": [
+                { "id": "0000000000000001", "name": "Bare", "transform": {}, "decal": { "material": "Engine/Rendering/Materials/Wood.slmat" } },
+                { "id": "0000000000000002", "name": "Lost", "transform": {}, "volume": { "size": [1, 1, 1] }, "decal": { "material": "Nowhere.slmat" } },
+                { "id": "0000000000000003", "name": "Odd", "transform": {}, "volume": { "size": [1, 1, 1] },
+                  "decal": { "material": "Engine/Rendering/Materials/Wood.slmat", "opacity": 4, "tiling": [0, 2] } }
+              ]
+            }
+            """;
+        _builder.WithScene("Scenes/Yard.slscene", scene);
+        Game game = _builder.Build();
+        _builder.Run(2);
+
+        DecalTable decals = game.Graphics!.Decals;
+        decals.Has(Find(game, 1)).Should().BeFalse();
+        decals.Get(Find(game, 2)).Material.Should().BeNull();
+        DecalInstances rows = game.Graphics.GetScene(RenderLayers.World).Decals;
+        rows.Material[decals.GetRow(Find(game, 2))].Should().Be(game.Engine.Graphics!.Materials.Default, "one can see where it lies");
+        decals.Get(Find(game, 3)).Opacity.Should().Be(1);
+        decals.Get(Find(game, 3)).Tiling.X.Should().BeGreaterThan(0);
+        ToldAbout("Bare").Should().Contain("volume");
+        ToldAbout("Lost").Should().Contain("Nowhere.slmat");
+        ToldAbout("Odd").Should().Contain("opacity");
+        _builder.CountWarnings().Should().Be(4);
     }
 
     [Fact]
@@ -143,11 +209,12 @@ public sealed class GraphicsScenesTests : IDisposable
         Written(game, "spotLight", 4).Should().Be("""{"color":[1,1,1],"intensity":3,"range":5,"innerAngle":10,"outerAngle":25,"sourceRadius":0.05,"on":false}""");
         Written(game, "indoor", 6).Should().Be("""{"ambient":0.25,"outsideMuted":0.7}""");
         Written(game, "probes", 7).Should().Be("""{"counts":[3,2,3]}""");
+        Written(game, "decal", 9).Should().Be("""{"material":"Engine/Rendering/Materials/Wood.slmat","opacity":0.5,"order":2,"tiling":[3,1]}""");
         Written(game, "volume", 5).Should().Be("""{"shape":"ball","size":[3,1,3]}""");
     }
 
     [Fact]
-    public void ASaveKeepsWhatWasHiddenAndWhichLightsWereOnOrRecoloured()
+    public void ASaveKeepsWhatWasHiddenWhichLightsWereOnOrRecolouredAndHowFarDecalsFaded()
     {
         _builder.WithScene("Scenes/Yard.slscene", Yard);
         Game game = _builder.Build();
@@ -159,6 +226,7 @@ public sealed class GraphicsScenesTests : IDisposable
         graphics.Lights.SetOn(lamp, false);
         graphics.Lights.SetOn(torch, true);
         graphics.Lights.SetColor(torch, new Vector3(0, 0, 1), 2);
+        graphics.Decals.SetOpacity(Find(game, 9), 0.125f);
         game.Saves.Write("Test", SaveKindType.Manual);
         _builder.Run(1);
 
@@ -174,6 +242,33 @@ public sealed class GraphicsScenesTests : IDisposable
         graphics.Lights.GetSpot(torch).Color.Should().Be(new Vector3(0, 0, 1));
         graphics.Lights.GetSpot(torch).Intensity.Should().Be(2);
         graphics.GetScene(RenderLayers.World).SpotLights.Count.Should().Be(1);
+        graphics.Decals.Get(Find(game, 9)).Opacity.Should().Be(0.125f);
+    }
+
+    private static int Red(uint pixel)
+    {
+        return (int)(pixel & 0xFF);
+    }
+
+    private static int Green(uint pixel)
+    {
+        return (int)((pixel >> 8) & 0xFF);
+    }
+
+    // What was logged with the name in it, all of it in one text.
+    private string ToldAbout(string name)
+    {
+        StringBuilder told = new StringBuilder();
+        for (int i = 0; i < _builder.Output.Count; i++)
+        {
+            string line = new string(_builder.Output.GetText(i));
+            if (line.Contains(name))
+            {
+                told.AppendLine(line);
+            }
+        }
+
+        return told.ToString();
     }
 
     private static Entity Find(Game game, ulong id)

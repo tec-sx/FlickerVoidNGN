@@ -24,7 +24,7 @@ namespace Straylight.Framework.Graphics;
 
 /// <summary>
 /// What the world looks like, and the step that shows it. Its tables say which mesh an entity is drawn with, which light it carries,
-/// which volume it marks, which batches of copies stand where and who wants what outlined; each table's rows are rows of the Engine's
+/// which volume it marks, which decal it shines, which batches of copies stand where and who wants what outlined; each table's rows are rows of the Engine's
 /// render scene of their layer, kept in step, so a frame writes only what moved and lends poses rather than copying them. It draws the
 /// views it has: the created ones first, each into its texture, then the main view into the window, the overlays over it. Named apart
 /// from the Engine's GraphicsManager, which it feeds. Pattern: Facade.
@@ -40,6 +40,7 @@ public sealed class RenderManager : IDisposable
     public readonly FogTable Fog;
     public readonly IndoorTable Indoors;
     public readonly ProbeTable Probes;
+    public readonly DecalTable Decals;
     public readonly InstanceBatchTable Batches;
 
     /// <summary>Who parts the grass and rings the water.</summary>
@@ -87,6 +88,7 @@ public sealed class RenderManager : IDisposable
         Fog = lighting.Fog;
         Indoors = lighting.Indoors;
         Probes = new ProbeTable(transforms, entities, _scenes);
+        Decals = new DecalTable(transforms, entities, _scenes, Meshes, graphics.Materials.Default);
         Batches = new InstanceBatchTable(transforms, entities, _scenes, graphics.Materials.Default);
         Touches = new TouchTable(transforms, entities);
         if (graphics.Swapchain is not null && !main.OffScreen)
@@ -108,11 +110,12 @@ public sealed class RenderManager : IDisposable
         kinds.Register(new VolumeKind(Probes, volumes, resources, VolumeKind.Probes));
         kinds.Register(new InstanceBatchKind(this, scenes));
         kinds.Register(new TouchKind(Touches));
+        kinds.Register(new DecalKind(Decals, scenes, volumes));
     }
 
     /// <summary>
     /// Declares the kinds a Render Manager reads as left out, for a game with no graphics (a server, a test): its scenes keep
-    /// their looks, probes and batches and write them back, with no warning. Its lights, indoor boxes and fog it keeps.
+    /// their looks, probes, decals and batches and write them back, with no warning. Its lights, indoor boxes and fog it keeps.
     /// </summary>
     public static void LeaveOutKinds(ComponentKinds kinds)
     {
@@ -120,6 +123,7 @@ public sealed class RenderManager : IDisposable
         kinds.LeaveOut(VolumeKind.Keys[VolumeKind.Probes]);
         kinds.LeaveOut(InstanceBatchKind.Key);
         kinds.LeaveOut(TouchKind.Key);
+        kinds.LeaveOut(DecalKind.Key);
     }
 
     /// <summary>The views made with <see cref="CreateView"/>, drawn in the order they were made, before the main view.</summary>
@@ -137,7 +141,7 @@ public sealed class RenderManager : IDisposable
         return _scenes.Get(layer);
     }
 
-    /// <summary>Moves everything the entity is drawn with, its look, light, volumes and batch, to the layer.</summary>
+    /// <summary>Moves everything the entity is drawn with, its look, light, volumes, decal and batch, to the layer.</summary>
     public void SetLayer(Entity entity, int layer)
     {
         if (Meshes.Has(entity))
@@ -147,6 +151,7 @@ public sealed class RenderManager : IDisposable
 
         _lighting.SetLayer(entity, layer);
         LightingManager.MoveVolume(Probes, entity, layer);
+        LightingManager.MoveVolume(Decals, entity, layer);
         BatchHandle batch = Batches.Get(entity);
         if (!batch.IsNone)
         {
@@ -237,6 +242,7 @@ public sealed class RenderManager : IDisposable
             Meshes.SetActive(entity, active);
             _lighting.SetActive(entity, active);
             Probes.SetActive(entity, active);
+            Decals.SetActive(entity, active);
             Batches.SetActive(entity, active);
         }
 
@@ -253,6 +259,7 @@ public sealed class RenderManager : IDisposable
         Statistics.Lights = Lights.Count;
         Statistics.Volumes = Fog.Count + Indoors.Count + Probes.Count;
         Statistics.Batches = Batches.Count;
+        Statistics.Decals = Decals.Count;
         Statistics.WriteMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
 
@@ -304,6 +311,7 @@ public sealed class RenderManager : IDisposable
     {
         Meshes.RemoveDestroyed(destroyed);
         Probes.RemoveDestroyed(destroyed);
+        Decals.RemoveDestroyed(destroyed);
         Batches.RemoveDestroyed(destroyed);
         Touches.RemoveDestroyed(destroyed);
         Outlines.RemoveDestroyed(destroyed);
@@ -469,6 +477,7 @@ public sealed class RenderManager : IDisposable
         int written = Meshes.WriteMoved(moved, _stamp);
         written += _lighting.WriteMoved(moved);
         written += Probes.WriteMoved(moved);
+        written += Decals.WriteMoved(moved);
         written += Batches.WriteMoved(moved);
         return written;
     }

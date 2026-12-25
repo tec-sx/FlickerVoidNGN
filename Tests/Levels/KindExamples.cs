@@ -67,6 +67,7 @@ public static class KindExamples
         new KindExample("fog", "{ \"density\": 0.15, \"color\": [1, 0.9, 0.8], \"edgeSoftness\": 0.4, \"heightFalloff\": 0.5, \"noise\": 0.6, \"noiseScale\": 3, \"windSpeed\": 0.7, \"layer\": 3 }", Volume),
         new KindExample("indoor", "{ \"ambient\": 0.3, \"outsideMuted\": 0.7, \"layer\": 3 }", Volume),
         new KindExample("probes", "{ \"counts\": [2, 1, 1], \"baked\": \"Light/Hall.slprobes\", \"layer\": 3 }", Volume),
+        new KindExample("decal", "{ \"material\": \"Engine/Rendering/Materials/Brass.slmat\", \"opacity\": 0.5, \"order\": -2, \"tiling\": [3, 2], \"layer\": 3 }", Volume),
         new KindExample("soundEmitter", "{ \"sound\": \"Sounds/Hum.slsound\", \"playing\": false, \"volume\": 0.5 }"),
         new KindExample("audioRoom", "{ \"wet\": 0.4, \"size\": 0.6, \"damping\": 0.7, \"mix\": \"Mix.Cellar\" }", "\"trigger\": { \"kind\": \"Room\", \"shape\": { \"box\": [2, 1, 3] } }"),
         new KindExample("camera", "{ \"fieldOfView\": 40, \"near\": 0.2, \"far\": 150, \"lens\": \"Cameras/Main.sllens\", \"shake\": { \"position\": 0.09, \"rotation\": 0.7, \"frequency\": 8, \"falloff\": 3, \"constant\": 0.1 }, \"punch\": { \"amount\": 0.13, \"attack\": 0.07, \"release\": 0.36 }, \"limits\": { \"min\": [-10, 0, -10], \"max\": [10, 8, 10] } }"),
