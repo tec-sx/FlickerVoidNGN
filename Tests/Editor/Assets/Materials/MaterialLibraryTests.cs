@@ -5,6 +5,7 @@ using System.Text;
 
 using Straylight.Editor.Assets.Materials;
 using Straylight.Engine.Graphics.Materials;
+using Straylight.Tools.Builder.Formats;
 
 namespace Straylight.Editor.Assets.Tests.Materials;
 
@@ -30,6 +31,19 @@ public sealed class MaterialLibraryTests : IDisposable
         master.ShadingModel.Should().Be(ShadingModel.Metal);
         master.Parameters.Should().ContainSingle().Which.Name.Should().Be("metalness");
         library.IsProjectFile("Engine/Rendering/Masters/Metal.slmaster").Should().BeFalse();
+    }
+
+    [Fact]
+    public void HoldsACopiedKitsMaterialAsTheProjectsAndAnotherKitsAsTheEngines()
+    {
+        string[] manifest = new string[] { "folder=Content|", "folder=Source/Handling/Content|Kits/Handling", "engine=Map/Content|Kits/Map" };
+        _builder.WithFile(ContentBuildManifest.FileName, string.Join('\n', manifest));
+        _builder.WithFile("Kits/Handling/Aim.slmat", """{ "parameters": {} }""");
+        _builder.WithFile("Kits/Map/Pin.slmat", """{ "parameters": {} }""");
+        MaterialLibrary library = _builder.Build();
+
+        library.IsProjectFile("Kits/Handling/Aim.slmat").Should().BeTrue();
+        library.IsProjectFile("Kits/Map/Pin.slmat").Should().BeFalse();
     }
 
     [Fact]

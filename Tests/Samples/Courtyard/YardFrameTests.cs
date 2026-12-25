@@ -21,11 +21,12 @@ public sealed class YardFrameTests
         using Game game = Game.Create(options);
         float[] mixed = new float[AudioFormat.SampleRate / 60 * AudioFormat.Channels];
 
-        // The paths' ground is built in the background first, for longer than these frames take on a fast machine.
-        while (game.Navigation.Paths.IsBuilding)
+        // The first frame starts the paths' ground, which is built in the background, on a busy machine for longer than the frames after it take.
+        do
         {
             Run(game, mixed, 1);
         }
+        while (game.Navigation.Paths.IsBuilding);
 
         Run(game, mixed, 300);
 

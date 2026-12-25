@@ -86,7 +86,11 @@ public sealed class PlantLibrary : IDisposable
     {
         using JsonDocument document = JsonDocument.Parse(text, JsonFiles.DocumentOptions);
         PlantFile file = PlantFileReader.Read(document.RootElement, name, problems);
-        return Grow(name, file);
+
+        // Several editors may show a plant of one name at once, and a mesh's name is its own.
+        _grown++;
+        string numbered = name + " " + _grown.ToString(CultureInfo.InvariantCulture);
+        return Grow(numbered, file);
     }
 
     /// <summary>Grows a plant from its numbers, for whoever holds them without a file.</summary>
@@ -226,10 +230,15 @@ public sealed class PlantLibrary : IDisposable
         }
 
         look.Leaf = FindPicture(stroke, false, seed).Handle;
-        if (file.Leaves.Texture.Length > 0)
+        string leaves = file.Leaves.Texture;
+        if (leaves.Length > 0 && _resources.Exists(leaves))
         {
-            Texture painted = _resources.Load<Texture>(file.Leaves.Texture);
+            Texture painted = _resources.Load<Texture>(leaves);
             look.Leaf = painted.Handle;
+        }
+        else if (leaves.Length > 0)
+        {
+            Tell(leaves + ", the picture of a plant's leaves, can't be found, so painted strokes stand for it.");
         }
 
         return look;

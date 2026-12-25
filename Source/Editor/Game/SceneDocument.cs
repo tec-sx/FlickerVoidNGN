@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Straylight.Editor.Persistence.Json;
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Game;
@@ -88,13 +89,6 @@ public sealed class SceneDocument
         }
 
         return new SceneDocument(path, root, entries);
-    }
-
-    public static SceneDocument Open(string contentFolder, string path)
-    {
-        string fullPath = System.IO.Path.Combine(contentFolder, path);
-        string text = File.ReadAllText(fullPath);
-        return Parse(path, text);
     }
 
     public SceneEntity? Find(string id)
@@ -237,12 +231,11 @@ public sealed class SceneDocument
         return false;
     }
 
-    /// <summary>Writes the scene to its file in the content folder.</summary>
-    public void Save(string contentFolder)
+    /// <summary>Writes the scene to its file, a full path, over the comments and layout it has there.</summary>
+    public void Save(string file)
     {
-        string fullPath = System.IO.Path.Combine(contentFolder, Path);
         string text = ToText();
-        SafeFile.WriteText(fullPath, text);
+        JsonText.Save(file, text);
         _savedVersion = _version;
     }
 }

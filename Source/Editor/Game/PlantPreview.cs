@@ -92,8 +92,9 @@ public sealed class PlantPreview : IDisposable
         if (_own is null || text != _ownText)
         {
             problems.Clear();
+            Plant grown = extension.Library.Grow("New plant", text, problems);
             _own?.Dispose();
-            _own = extension.Library.Grow("New plant", text, problems);
+            _own = grown;
             _ownText = text;
         }
 

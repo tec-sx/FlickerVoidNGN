@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Settings;
 using Straylight.Editor.Tests;
+using Straylight.Framework;
 
 namespace Straylight.Editor.Core.Tests.Settings;
 
@@ -47,6 +51,27 @@ public sealed class SettingsViewModelTests : IDisposable
         GraphicsSettings.GetSection("r.RayTracing").Should().Be(GraphicsSettings.Lighting);
         GraphicsSettings.GetSection("r.ViewportAntiAliasing").Should().Be(GraphicsSettings.AntiAliasing);
         GraphicsSettings.GetSection("r.VSync").Should().Be(GraphicsSettings.Picture);
+    }
+
+    [Fact]
+    public void AProjectSettingIsWrittenOverTheCommentsOfTheSettingsFile()
+    {
+        const string text = "{\n  // Measured on the slow machine.\n  \"r.LocalLights\": true, // the default\n  \"r.Unknown\": 2.50\n}\n";
+        EditorScene scene = _builder.Open();
+        string file = scene.Project.GetBeside(ProjectFile.SettingsExtension);
+        File.WriteAllText(file, text);
+        scene.Game.Engine.Configuration.Apply(text);
+        SettingsViewModel settings = _builder.Build(SettingsScope.Project);
+        SwitchSettingViewModel row = settings.Sections[0].Rows.OfType<SwitchSettingViewModel>().Single(static row => row.Variable.Name == "r.LocalLights");
+        SwitchSettingViewModel other = settings.Sections[0].Rows.OfType<SwitchSettingViewModel>().First(static row => row.Variable.Name != "r.LocalLights");
+
+        other.IsOn = !other.IsOn;
+        string another = File.ReadAllText(file);
+        other.IsOn = !other.IsOn;
+        row.IsOn = false;
+
+        another.Should().Contain("\"r.LocalLights\": true, // the default").And.Contain("\"" + other.Variable.Name + "\"");
+        File.ReadAllText(file).Should().Be(text.Replace("true", "false"));
     }
 
     [Fact]

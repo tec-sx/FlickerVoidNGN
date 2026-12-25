@@ -99,6 +99,54 @@ public sealed class UnsavedContentUndoTests : IDisposable
     }
 
     [Fact]
+    public void AnEditKeepsTheCommentsAndLayoutOfTheFileThroughUndoAndSave()
+    {
+        const string commented = "// Rough brick.\n{ \"parameters\": {\n    \"specular\": 0.50, // wet\n} }\n";
+        string edited = commented.Replace("0.50", "2");
+        UnsavedContent content = _builder.WithFile("Brick.slmat", commented).Build();
+        UndoHistory history = content.GetHistory("Brick.slmat");
+
+        content.Edit("Brick.slmat", Encoding.UTF8.GetBytes(First));
+        content.Edit("Brick.slmat", Encoding.UTF8.GetBytes(Second));
+
+        Read(content).Should().Be(edited);
+        history.Undo();
+        history.Undo();
+        content.HasUnsaved.Should().BeFalse();
+        history.Redo();
+        history.Redo();
+        content.SaveAll();
+        _builder.ReadFile("Brick.slmat").Should().Be(edited);
+        history.Undo();
+        history.Undo();
+        Read(content).Should().Be(commented);
+    }
+
+    [Fact]
+    public void ContentsKeptForAnotherHistoryHaveTheFilesCommentsAndLeaveNothingUnsavedWhenTheyAreTheSame()
+    {
+        const string commented = "{ \"parameters\": { \"specular\": 0.50 /* wet */ } }";
+        UnsavedContent content = _builder.WithFile("Brick.slmat", commented).Build();
+
+        content.Keep("Brick.slmat", Encoding.UTF8.GetBytes(First));
+
+        Read(content).Should().Be(commented.Replace("0.50", "1"));
+        content.Keep("Brick.slmat", Encoding.UTF8.GetBytes(Saved));
+        content.HasUnsaved.Should().BeFalse();
+    }
+
+    [Fact]
+    public void KeepsBytesThatAreNoTextAsTheyAre()
+    {
+        byte[] tile = [(byte)'S', (byte)'L', (byte)'T', (byte)'T', 0, 1, 255];
+        UnsavedContent content = _builder.WithFile("Hill.sltile", "SLTT").Build();
+
+        content.Keep("Hill.sltile", tile);
+
+        content.Read("Hill.sltile").Should().Equal(tile);
+    }
+
+    [Fact]
     public void UndoesEditsOneAtATime()
     {
         UnsavedContent content = _builder.WithFile("Brick.slmat", Saved).Build();

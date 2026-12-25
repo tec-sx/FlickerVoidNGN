@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Straylight.Editor.Assets.Buildings.Rows;
+using Straylight.Editor.Persistence.Json;
 using Straylight.Tools.Builder.Formats;
 
 using SharpGLTF.Validation;
@@ -560,14 +561,30 @@ public sealed partial class ModelImportItemViewModel : ObservableObject
 
     private void Write(ModelImportSettings settings)
     {
+        byte[] bytes = Serialize(settings);
+        if (_saved is not null)
+        {
+            bytes = JsonText.Update(_saved, bytes, Rewrite);
+        }
+
+        _context.Content.Write(_settingsPath, bytes);
+        _written = true;
+    }
+
+    private static byte[] Serialize(ModelImportSettings settings)
+    {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
             JsonSerializer.Serialize(writer, settings, FormatsJsonContext.Default.ModelImportSettings);
         }
 
-        byte[] bytes = stream.ToArray();
-        _context.Content.Write(_settingsPath, bytes);
-        _written = true;
+        return stream.ToArray();
+    }
+
+    private static byte[] Rewrite(byte[] saved)
+    {
+        ModelImportSettings read = Parse(saved) ?? new ModelImportSettings();
+        return Serialize(read);
     }
 }

@@ -32,6 +32,18 @@ public sealed class CodeBrowsingTests : IDisposable
     }
 
     [Fact]
+    public void ListsACopiedKitsContentUnderTheKitsNameAndNotAsCode()
+    {
+        AssetBrowserViewModel browser = _builder.WithCopiedKit().BuildWithCode();
+
+        IReadOnlyList<AssetEntry> found = browser.FindFiles("Aim");
+
+        found.Should().ContainSingle().Which.Path.Should().Be("Kits/Handling/Aim.slmat");
+        browser.Folders.Select(static folder => folder.Name).Should().Equal("Content", "Handling", "Code");
+        browser.Folders[2].Children[0].Children.Should().BeEmpty("its content is listed above");
+    }
+
+    [Fact]
     public void LeavesCodeFilesToTheIde()
     {
         AssetBrowserViewModel browser = _builder.WithCodeFile("Gameplay/Barrel.cs").BuildWithCode();

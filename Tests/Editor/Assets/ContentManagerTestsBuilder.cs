@@ -17,7 +17,16 @@ internal sealed class ContentManagerTestsBuilder : IDisposable
         Directory.CreateDirectory(Built);
         Directory.CreateDirectory(Source);
         Directory.CreateDirectory(Config);
-        string[] manifest = new string[] { "folder=" + Source + "|", "folder=" + Config + "|Config", "engine=" + _folder + "|Engine/Rendering" };
+        Directory.CreateDirectory(Module);
+        string[] manifest = new string[]
+        {
+            "engine=" + _folder + "|Engine/Rendering",
+            "engine=" + _folder + "|Extensions/Props",
+            "engine=" + _folder + "|Kits/Map",
+            "folder=" + Source + "|",
+            "folder=" + Config + "|Config",
+            "folder=" + Module + "|Kits/Handling",
+        };
         File.WriteAllLines(Path.Combine(Built, ContentBuildManifest.FileName), manifest);
     }
 
@@ -35,6 +44,12 @@ internal sealed class ContentManagerTestsBuilder : IDisposable
     public string Config
     {
         get { return Path.Combine(_folder, "Config"); }
+    }
+
+    /// <summary>The content of a kit copied into the project, which another kit's, still the engine's, is built beside.</summary>
+    public string Module
+    {
+        get { return Path.Combine(_folder, "Handling", "Content"); }
     }
 
     public ContentManager Build()

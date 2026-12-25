@@ -30,6 +30,12 @@ public sealed class MotionMapDocument
     public void Hold()
     {
         byte[] contents = _types.Write(Map);
-        _content.Edit(Path, contents);
+        _content.Edit(Path, contents, Rewrite);
+    }
+
+    private byte[] Rewrite(byte[] contents)
+    {
+        MotionMapFile read = _types.ReadMotionMap(Path, contents);
+        return _types.Write(read);
     }
 }

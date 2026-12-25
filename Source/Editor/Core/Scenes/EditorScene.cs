@@ -63,12 +63,6 @@ public sealed class EditorScene : IDisposable
     /// <summary>The editor's tools: what Greybox adds and picks, and the kinds whose edits show at once.</summary>
     public EditorTools Tools { get; } = EditorTools.CreateDefault();
 
-    /// <summary>The project's content folder, where scene files are read and saved.</summary>
-    public string ContentFolder
-    {
-        get { return Project.SourceContent; }
-    }
-
     /// <summary>The game's code the scene is shown with; <see cref="Reload"/> replaces it.</summary>
     public GameCode Code
     {
@@ -148,10 +142,12 @@ public sealed class EditorScene : IDisposable
         }
     }
 
-    /// <summary>Opens a scene file of the content folder in place of the one open before; one that can't be read throws and leaves it.</summary>
+    /// <summary>Opens a scene file of the project in place of the one open before; one that can't be read throws and leaves it.</summary>
     public void Open(string path)
     {
-        SceneDocument document = SceneDocument.Open(ContentFolder, path);
+        string file = Project.GetSourcePath(path);
+        string text = File.ReadAllText(file);
+        SceneDocument document = SceneDocument.Parse(path, text);
         Selection.Select(null);
         _document = document;
         _hidden.Clear();
@@ -343,7 +339,8 @@ public sealed class EditorScene : IDisposable
             return false;
         }
 
-        _document.Save(ContentFolder);
+        string file = Project.GetSourcePath(_document.Path);
+        _document.Save(file);
         SetUnsaved(false);
         return true;
     }
@@ -641,7 +638,7 @@ public sealed class EditorScene : IDisposable
     /// </summary>
     public bool SaveAsTemplate(Entity entity, string path)
     {
-        string fullPath = Path.Combine(ContentFolder, path);
+        string fullPath = Project.GetSourcePath(path);
         if (!IsAlive(entity) || File.Exists(fullPath))
         {
             return false;

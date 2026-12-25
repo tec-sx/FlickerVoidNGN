@@ -53,7 +53,7 @@ internal static class PropMaker
         Vector3 foot;
         PropFile file = MakeFile(scene, shapes, path, out foot);
         string text = PropFileWriter.Write(file, extension!.Props.Matter);
-        string fullPath = Path.Combine(scene.ContentFolder, path);
+        string fullPath = scene.Project.GetSourcePath(path);
         string folder = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(folder);
         SafeFile.WriteText(fullPath, text);
@@ -81,11 +81,11 @@ internal static class PropMaker
     private static string FindPath(EditorScene scene, string name)
     {
         string path = Folder + name + PropFile.Extension;
-        string full = Path.Combine(scene.ContentFolder, path);
+        string full = scene.Project.GetSourcePath(path);
         for (int number = 2; File.Exists(full); number++)
         {
             path = Folder + name + " " + number + PropFile.Extension;
-            full = Path.Combine(scene.ContentFolder, path);
+            full = scene.Project.GetSourcePath(path);
         }
 
         return path;

@@ -2,6 +2,8 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+
+using Straylight.Editor.Persistence.Json;
 using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.Tags;
@@ -79,7 +81,8 @@ public sealed class ContentTags
         }
 
         string text = root.ToJsonString(WriteOptions) + Environment.NewLine;
-        return Encoding.UTF8.GetBytes(text);
+        byte[] written = Encoding.UTF8.GetBytes(text);
+        return JsonText.Update(json, written);
     }
 
     /// <summary>Visits the node's values; inside a tag key every text is a tag. Returns whether anything changed.</summary>

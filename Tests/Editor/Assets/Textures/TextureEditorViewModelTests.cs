@@ -34,6 +34,17 @@ public sealed class TextureEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public void PutsOnlyTheEditedSettingInAFileThatHasOthers()
+    {
+        TextureEditorViewModel editor = _builder.WithImage("Wall.tga", 8, 4).WithFile("Wall.tga.sltexture", "{ \"relief\": true } // rough\n").Build("Wall.tga");
+
+        NumberField(editor, "Max Size").Value = 4;
+        editor.SaveCommand.Execute(null);
+
+        _builder.ReadFile("Wall.tga.sltexture").Should().Be("{ \"relief\": true, \"maxSize\": 4 } // rough\n");
+    }
+
+    [Fact]
     public void SaysWhatTheBuildMakesOfTheImage()
     {
         TextureEditorViewModel editor = _builder.WithImage("Wall.tga", 8, 4).Build("Wall.tga");

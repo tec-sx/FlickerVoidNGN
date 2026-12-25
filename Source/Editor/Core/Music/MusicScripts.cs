@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Straylight.Engine.Services.Resources;
+
 namespace Straylight.Editor.Core.Music;
 
 /// <summary>Reads the tags a script asks the music for: its <c>askMusic</c> nodes and effects, wherever they are in its file.</summary>
@@ -13,7 +15,7 @@ public static class MusicScripts
         List<string> asks = [];
         try
         {
-            using JsonDocument document = JsonDocument.Parse(json);
+            using JsonDocument document = JsonDocument.Parse(json, JsonFiles.DocumentOptions);
             Collect(document.RootElement, asks);
         }
         catch (JsonException)

@@ -122,7 +122,8 @@ internal static class SettingsJson
             case JsonValueKind.False:
                 return "false";
             case JsonValueKind.Number:
-                return value.GetRawText();
+                double number = value.GetDouble();
+                return number.ToString(CultureInfo.InvariantCulture);
             case JsonValueKind.String:
                 return value.GetString();
             default:

@@ -161,9 +161,10 @@ public abstract class CreationViewModel : ObservableObject, IDisposable
 
         string text = fields.ToJsonString();
         byte[] contents = Encoding.UTF8.GetBytes(text);
-        ContentStep step = new ContentStep(Content, path, before, contents);
-        History.Record(step);
         Content.Keep(path, contents);
+        byte[] kept = Content.Read(path);
+        ContentStep step = new ContentStep(Content, path, before, kept);
+        History.Record(step);
         if (!_files.Contains(path))
         {
             _files.Add(path);

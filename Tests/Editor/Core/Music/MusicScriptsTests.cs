@@ -26,6 +26,16 @@ public sealed class MusicScriptsTests
     }
 
     [Fact]
+    public void ReadsAFileWithComments()
+    {
+        string flow = """{ "nodes": [ { "type": "applyEffects", "effects": [ { "type": "askMusic", "tag": "Music.Inn" }, ] }, /* the inn */ ] }""";
+
+        MusicScriptAsks? asks = MusicScripts.Read("Cellar.slflow", Encoding.UTF8.GetBytes(flow));
+
+        asks!.Asks.Should().Equal("Music.Inn");
+    }
+
+    [Fact]
     public void ReadsNothingFromAFileThatAsksForNoTagOrIsNotJson()
     {
         MusicScripts.Read("Items/Ale.sldata", Encoding.UTF8.GetBytes("""{ "effects": [ { "type": "setFact", "fact": "Drunk", "value": true } ] }""")).Should().BeNull();

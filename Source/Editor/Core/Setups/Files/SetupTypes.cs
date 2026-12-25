@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 using Straylight.Editor.Core.Inspector;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Animation;
 using Straylight.Framework.Animation.BlendSpaces;
 using Straylight.Framework.Animation.Graphs;
@@ -184,7 +185,7 @@ public sealed class SetupTypes
             throw new InvalidDataException(reader.Problems[0]);
         }
 
-        JsonNode? json = JsonNode.Parse(bytes);
+        JsonNode? json = JsonNode.Parse(bytes, null, JsonFiles.DocumentOptions);
         _writer.KeepOriginals(file, json);
         return file;
     }

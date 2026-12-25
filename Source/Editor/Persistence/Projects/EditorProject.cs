@@ -12,8 +12,11 @@ public sealed class EditorProject
 {
     private const string Source = "Source";
 
-    private EditorProject(string file, ProjectFile project, string game, string program, string sourceContent)
+    private readonly ContentBuildManifest _manifest;
+
+    private EditorProject(string file, ProjectFile project, string game, string program, ContentBuildManifest manifest, string sourceContent)
     {
+        _manifest = manifest;
         File = file;
         Name = project.Name;
         StartupScene = project.StartScene;
@@ -46,7 +49,7 @@ public sealed class EditorProject
     /// <summary>The built content folder in the game's output folder.</summary>
     public string ContentFolder { get; }
 
-    /// <summary>The content the game is built from, where the editor saves scenes; the built content follows it.</summary>
+    /// <summary>The game's own content folder, which the built content follows; a copied kit has one of its own.</summary>
     public string SourceContent { get; }
 
     public string? StartupScene { get; }
@@ -64,6 +67,22 @@ public sealed class EditorProject
 
             return null;
         }
+    }
+
+    /// <summary>
+    /// The full path a file of the content is built from, there or not: in the content of the copied kit whose folder it is in, else in
+    /// the game's own.
+    /// </summary>
+    public string GetSourcePath(string path)
+    {
+        string built = Path.Combine(ContentFolder, path);
+        string? source = _manifest.FindSource(built);
+        if (source is null)
+        {
+            return Path.Combine(SourceContent, path);
+        }
+
+        return source;
     }
 
     /// <summary>The source of the file beside the project file that carries its name, such as its settings, whether it is there or not.</summary>
@@ -114,12 +133,12 @@ public sealed class EditorProject
             source = manifest.FindSource(built);
         }
 
-        if (source is null)
+        if (manifest is null || source is null)
         {
             throw new InvalidDataException(game + " builds no content of its own: it has to import Straylight.Tools.Builder.targets and hold a Content folder.");
         }
 
-        return new EditorProject(fullPath, project, game, program, source);
+        return new EditorProject(fullPath, project, game, program, manifest, source);
     }
 
     /// <summary>The image the project file names for the editor's splash, as a full path; null when it names none.</summary>

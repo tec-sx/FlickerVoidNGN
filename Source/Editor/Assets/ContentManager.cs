@@ -237,6 +237,12 @@ public sealed class ContentManager : IContentManager
         return FindSourcePath(fullPath) ?? fullPath;
     }
 
+    public bool IsProjectFile(string path)
+    {
+        string fullPath = GetFullPath(path);
+        return _manifest is null || FindSourcePath(fullPath) is not null;
+    }
+
     private string? FindSourcePath(string fullPath)
     {
         return _manifest?.FindSource(fullPath);

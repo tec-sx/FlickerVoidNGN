@@ -32,6 +32,12 @@ public sealed class SetupDocument
     public void Hold()
     {
         byte[] contents = _types.Write(Setup);
-        _content.Edit(Path, contents);
+        _content.Edit(Path, contents, Rewrite);
+    }
+
+    private byte[] Rewrite(byte[] contents)
+    {
+        PoseGraphFile read = _types.ReadSetup(Path, contents);
+        return _types.Write(read);
     }
 }

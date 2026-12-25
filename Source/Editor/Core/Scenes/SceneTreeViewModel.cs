@@ -182,7 +182,7 @@ public sealed partial class SceneTreeViewModel : ObservableObject
         string name = item.Name;
         string path = "Templates/" + name + TemplateExtension;
         int number = 2;
-        while (File.Exists(Path.Combine(_scene.ContentFolder, path)))
+        while (File.Exists(_scene.Project.GetSourcePath(path)))
         {
             path = "Templates/" + name + " " + number + TemplateExtension;
             number++;

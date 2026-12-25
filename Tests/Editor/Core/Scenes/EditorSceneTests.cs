@@ -41,6 +41,20 @@ public sealed class EditorSceneTests : IDisposable
     }
 
     [Fact]
+    public void OpensAndSavesAFileOfACopiedKitInTheKitsOwnContent()
+    {
+        const string Hand = "Kits/Handling/Hand.slentity";
+        EditorScene scene = _builder.Open(Hand, Cart);
+
+        scene.RenameEntity(scene.Find("Cart")!, "Wagon");
+        bool saved = scene.Save();
+
+        saved.Should().BeTrue();
+        _builder.ReadScene(Hand).Should().Contain("Wagon");
+        Directory.Exists(Path.Combine(_builder.ContentFolder, "Kits")).Should().BeFalse();
+    }
+
+    [Fact]
     public void SavesAMoveIntoTheOpenSceneFile()
     {
         EditorScene scene = _builder.Open(Yard, Cart);

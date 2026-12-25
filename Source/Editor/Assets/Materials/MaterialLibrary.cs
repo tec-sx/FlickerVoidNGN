@@ -62,22 +62,11 @@ public sealed class MaterialLibrary
         return MaterialFiles.ReadParameters(contents, SceneParametersPath);
     }
 
-    /// <summary>Whether the file is the project's, so it can be edited, rather than the engine's or an extension's, which are only read.</summary>
+    /// <summary>Whether the file is there and the project's, so it can be edited, rather than the engine's, which are only read.</summary>
     public bool IsProjectFile(string path)
     {
-        if (IsEngineFile(path))
-        {
-            return false;
-        }
-
         string fullPath = _content.GetFullPath(path);
-        return File.Exists(fullPath);
-    }
-
-    public static bool IsEngineFile(string path)
-    {
-        return path.StartsWith(EngineFolder + "/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("Extensions/", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("Kits/", StringComparison.OrdinalIgnoreCase);
+        return _content.IsProjectFile(path) && File.Exists(fullPath);
     }
 
     public bool Exists(string path)
