@@ -5,6 +5,7 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Paint;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Selection;
 using Straylight.Editor.Core.Undo;
@@ -15,12 +16,14 @@ namespace Straylight.Editor.Core.Viewports;
 
 /// <summary>
 /// The viewport's mode over the scene: a click drags the gizmo handle or the selected shot key under the mouse, or selects what is
-/// there, icons first; dragging the gizmo moves the whole selection with it, as one undo step. The game view hides gizmos and icons,
-/// so it selects meshes only.
+/// there, icons first, then the decals on what is seen; dragging the gizmo moves the whole selection with it, as one undo step. The
+/// game view hides gizmos and icons, so it selects what is drawn only.
 /// </summary>
-public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, TransformGizmo cameraGizmo, ArmLengthHandle armHandle, EditorIcons icons)
+public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformGizmo gizmo, TransformGizmo cameraGizmo, ArmLengthHandle armHandle, EditorIcons icons, SurfacePicker surfaces)
     : IViewportMode
 {
+    private readonly DecalPicker _decals = new DecalPicker(scene, surfaces);
+
     /// <summary>The boom's arm turn when the camera's own gizmo began to turn it: the camera's turn is the drag's after it.</summary>
     private Quaternion _armTurn = Quaternion.Identity;
 
@@ -31,6 +34,12 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
     public bool IsGreybox { get; set; }
 
     private readonly List<Entity> _shapes = new List<Entity>();
+
+    /// <summary>What the view shows under a ray, read once for all the modes that ask.</summary>
+    public SurfacePicker Surfaces
+    {
+        get { return surfaces; }
+    }
 
     public UndoHistory History => scene.History;
 
@@ -47,7 +56,7 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         EditorScene world = scene;
         if (IsGameView)
         {
-            SelectAt(pixel, width, height);
+            SelectAt(pixel, width, height, true);
             return;
         }
 
@@ -86,11 +95,14 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
             }
         }
 
-        SelectAt(pixel, width, height);
+        SelectAt(pixel, width, height, true);
     }
 
-    /// <summary>Selects what is under the mouse: an icon first, then a mesh, or nothing; the game view has no icons.</summary>
-    public void SelectAt(Vector2 pixel, int width, int height)
+    /// <summary>
+    /// Selects what is under the mouse: an icon first, then a decal, then a mesh, or nothing; the game view has no icons. A decal that is
+    /// selected already stays, or with <paramref name="goesOn"/>, as by a click of its own, gives way to what lies beneath it.
+    /// </summary>
+    public void SelectAt(Vector2 pixel, int width, int height, bool goesOn)
     {
         EditorScene world = scene;
         Entity? picked = null;
@@ -107,6 +119,12 @@ public sealed class SceneMode(EditorScene scene, EditorCamera camera, TransformG
         {
             icons.Collect(world, Selection.Selected);
             picked = icons.HitTest(camera, pixel, width, height);
+        }
+
+        if (picked is null)
+        {
+            Ray ray = camera.GetRay(pixel, width, height);
+            picked = _decals.Pick(in ray, Selection.Selected, goesOn);
         }
 
         if (picked is null)

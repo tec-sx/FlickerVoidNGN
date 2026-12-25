@@ -17,6 +17,8 @@ public static class ComponentChoices
         ["fog"] = "Environment",
         ["indoor"] = "Grid",
         ["volume"] = "Grid",
+        ["decal"] = "Stamp",
+        ["coat"] = "Layers",
         ["meshLook"] = "Look",
         ["animator"] = "Character",
         ["rigidBody"] = "Physics",

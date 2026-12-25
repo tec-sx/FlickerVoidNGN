@@ -70,6 +70,13 @@ public sealed partial class ViewportViewModel
         NotifyModeType();
     }
 
+    /// <summary>The Add menu's Decal: its tool, as a new decal needs a picture and a place on something, which a click gives it.</summary>
+    public void AddDecal()
+    {
+        ModeTool tool = Core.Paint.PaintTools.FindDecalTool(Tools.Paint);
+        TakeTool(ViewportModeType.Paint, tool);
+    }
+
     /// <summary>The command palette's entries: the mode and each of its tools.</summary>
     public void AddPaintChoices(List<MenuChoice> choices)
     {

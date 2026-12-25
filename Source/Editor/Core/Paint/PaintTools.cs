@@ -38,6 +38,12 @@ public static class PaintTools
         return brush.Settings;
     }
 
+    /// <summary>The tool that lays decals.</summary>
+    public static ModeTool FindDecalTool(ModeTools tools)
+    {
+        return tools.Groups[1].Tools[0];
+    }
+
     /// <summary>Why nothing can be painted in the scene, or null.</summary>
     public static string? FindProblem(ToolMode mode)
     {

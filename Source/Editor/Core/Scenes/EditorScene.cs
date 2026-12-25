@@ -431,6 +431,13 @@ public sealed class EditorScene : IDisposable
         return id.IsNone ? null : FindById(id.ToString());
     }
 
+    /// <summary>The entity of the game that shows one of the scene's; none while the game doesn't show it.</summary>
+    public Straylight.Framework.Entities.Entity FindShown(Entity placed)
+    {
+        EntityId id;
+        return EntityId.TryParse(placed.Id, out id) ? Game.Names.Find(id) : Straylight.Framework.Entities.Entity.None;
+    }
+
     /// <summary>The nearest of the scene's entities that one of the game is or hangs under, looking no higher than the last; null for none.</summary>
     public Entity? FindPlacedAbove(Straylight.Framework.Entities.Entity shown, Straylight.Framework.Entities.Entity last)
     {

@@ -31,7 +31,7 @@ public sealed class PaintMode : ToolMode
     public PaintMode(EditorScene scene, EditorCamera camera, SceneMode selecting)
         : base(scene, camera, selecting, scene.Tools.Paint, in StartBrush, 0.05f, 20)
     {
-        Surfaces = new SurfacePicker(scene);
+        Surfaces = selecting.Surfaces;
         Coats = new CoatDocument(scene);
         Stroke = new CoatStroke(this);
     }
@@ -83,7 +83,7 @@ public sealed class PaintMode : ToolMode
         SceneEntity? held = Stroke.Thing;
         if (held is not null)
         {
-            Entity entity = Coats.FindEntity(held);
+            Entity entity = Scene.FindShown(held);
             return !entity.IsNone && !hit.IsGround && Coats.Wears(hit.Entity, entity);
         }
 
@@ -171,7 +171,7 @@ public sealed class PaintMode : ToolMode
 
     private void CollectNear(SceneEntity thing)
     {
-        Entity entity = Coats.FindEntity(thing);
+        Entity entity = Scene.FindShown(thing);
         if (entity.IsNone)
         {
             return;

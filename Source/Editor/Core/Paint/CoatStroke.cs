@@ -177,7 +177,7 @@ public sealed class CoatStroke
         }
 
         Coat coat = coats.FindCoat(_thing!)!;
-        Entity entity = coats.FindEntity(_thing!);
+        Entity entity = _mode.Scene.FindShown(_thing!);
         _coat = coat;
         _before = coat.Copy();
         _file = coats.FindFile(_thing!);

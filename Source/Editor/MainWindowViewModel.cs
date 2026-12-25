@@ -458,6 +458,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                     choices.Add(new MenuChoice(preset.Name, choice.Add, preset.Group, preset.Icon));
                 }
 
+                choices.Add(new MenuChoice("Decal", Viewport.AddDecal, "Model", nameof(LucideIcons.Stamp)));
                 _addChoices = choices;
             }
 

@@ -12,6 +12,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Gizmos;
 using Straylight.Editor.Core.Toasts;
 using Straylight.Editor.Core.Overlays;
+using Straylight.Editor.Core.Paint;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Core.Input;
 using Straylight.Editor.Core.Selection;
@@ -56,7 +57,8 @@ public sealed partial class ViewportViewModel : ObservableObject
         Validation = validation;
         Camera.LookAt(Vector3.Zero, MathF.PI / 4, -0.5f, 12);
         _controller = new EditorCameraController(Camera);
-        SceneMode = new SceneMode(scene, Camera, Gizmo, CameraGizmo, ArmHandle, Icons);
+        SurfacePicker surfaces = new SurfacePicker(scene);
+        SceneMode = new SceneMode(scene, Camera, Gizmo, CameraGizmo, ArmHandle, Icons, surfaces);
         Mode = SceneMode;
         Notice = new NoticePreview(scene);
         CreateMeshTools();

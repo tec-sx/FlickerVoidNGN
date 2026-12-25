@@ -362,14 +362,14 @@ public sealed class EditorSceneTests : IDisposable
     {
         EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
         scene.ShowChanges();
-        Straylight.Framework.Entities.Entity bell = FindShown(scene, scene.Find("Bell")!);
+        Straylight.Framework.Entities.Entity bell = scene.FindShown(scene.Find("Bell")!);
         JsonObject entry = JsonNode.Parse(Rope)!.AsObject();
 
         Entity rope = scene.AddEntity(entry, true);
         scene.ShowChanges();
 
-        FindShown(scene, scene.Find("Bell")!).Should().Be(bell, "the scene was not loaded again");
-        Straylight.Framework.Entities.Entity shown = FindShown(scene, rope);
+        scene.FindShown(scene.Find("Bell")!).Should().Be(bell, "the scene was not loaded again");
+        Straylight.Framework.Entities.Entity shown = scene.FindShown(rope);
         scene.Game.Transforms.GetParent(shown).Should().Be(bell);
         scene.Game.Transforms.GetWorldPosition(shown).Should().Be(new Vector3(1, 2, 0));
         scene.IsUnsaved.Should().BeTrue();
@@ -377,7 +377,7 @@ public sealed class EditorSceneTests : IDisposable
 
         scene.SetComponent(rope, "solid", JsonNode.Parse("{ \"box\": [1, 1, 1] }"));
         scene.ShowChanges();
-        FindShown(scene, rope).Should().Be(shown, "its rows show at once as those of any other");
+        scene.FindShown(rope).Should().Be(shown, "its rows show at once as those of any other");
     }
 
     [Fact]
@@ -385,21 +385,21 @@ public sealed class EditorSceneTests : IDisposable
     {
         EditorScene scene = _builder.Open(Yard, Bell + ", " + Cart);
         scene.ShowChanges();
-        Straylight.Framework.Entities.Entity bell = FindShown(scene, scene.Find("Bell")!);
+        Straylight.Framework.Entities.Entity bell = scene.FindShown(scene.Find("Bell")!);
         scene.History.BeginGroup("Hang");
         Entity rope = scene.AddEntity(JsonNode.Parse(Rope)!.AsObject(), true);
         scene.History.EndGroup();
 
         scene.History.Undo();
-        bool isGone = FindShown(scene, rope).IsNone;
+        bool isGone = scene.FindShown(rope).IsNone;
         scene.ShowChanges();
         scene.History.Redo();
-        bool isBack = !FindShown(scene, rope).IsNone;
+        bool isBack = !scene.FindShown(rope).IsNone;
         scene.ShowChanges();
 
         isGone.Should().BeTrue();
         isBack.Should().BeTrue();
-        FindShown(scene, scene.Find("Bell")!).Should().Be(bell, "neither loaded the scene again");
+        scene.FindShown(scene.Find("Bell")!).Should().Be(bell, "neither loaded the scene again");
         scene.Entities.Count.Should().Be(3);
     }
 
@@ -411,13 +411,13 @@ public sealed class EditorSceneTests : IDisposable
         scene.ShowChanges();
 
         Entity rope = scene.AddEntity(JsonNode.Parse(Rope)!.AsObject(), true);
-        bool isInTheOther = !FindShown(scene, rope).IsNone;
+        bool isInTheOther = !scene.FindShown(rope).IsNone;
         scene.EndAlone();
         scene.AddEntity(JsonNode.Parse(Cart)!.AsObject(), true);
         scene.ShowChanges();
 
         isInTheOther.Should().BeFalse();
-        FindShown(scene, rope).IsNone.Should().BeFalse();
+        scene.FindShown(rope).IsNone.Should().BeFalse();
         scene.Entities.Count.Should().Be(3);
         scene.Game.Scenes.Main!.Entities.Length.Should().Be(3);
     }
@@ -428,7 +428,7 @@ public sealed class EditorSceneTests : IDisposable
         EditorScene scene = _builder.Open(Yard, Bell);
         scene.ShowChanges();
         Entity bell = scene.Find("Bell")!;
-        Straylight.Framework.Entities.Entity shown = FindShown(scene, bell);
+        Straylight.Framework.Entities.Entity shown = scene.FindShown(bell);
         Straylight.Framework.Entities.Entity clapper = scene.Game.Entities.Create();
         scene.Game.Transforms.Add(clapper, Transform.Identity, shown);
         Straylight.Framework.Entities.Entity knot = scene.Game.Entities.Create();
@@ -482,12 +482,6 @@ public sealed class EditorSceneTests : IDisposable
         }
 
         scene.Tools.IsShape(scene.Find("Bell")!).Should().BeFalse();
-    }
-
-    // The entity as the game has it now; none when it doesn't.
-    private static Straylight.Framework.Entities.Entity FindShown(EditorScene scene, Entity entity)
-    {
-        return scene.Game.Names.Find(EntityId.Parse(entity.Id));
     }
 
     private void OpenBroken()

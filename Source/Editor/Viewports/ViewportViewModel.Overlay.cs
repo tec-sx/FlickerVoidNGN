@@ -203,7 +203,8 @@ public sealed partial class ViewportViewModel
     {
         foreach (Entity entity in world.Entities)
         {
-            if (world.IsHidden(entity) || Selection.Contains(entity))
+            // A decal is seen where it lies; of its box there is only something to say while it is selected.
+            if (world.IsHidden(entity) || Selection.Contains(entity) || entity.Entry["decal"] is not null)
             {
                 continue;
             }

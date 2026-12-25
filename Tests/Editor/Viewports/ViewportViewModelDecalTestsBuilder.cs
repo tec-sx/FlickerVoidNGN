@@ -146,7 +146,7 @@ internal sealed class ViewportViewModelDecalTestsBuilder : IDisposable
 
     public Entity FindShown(string name)
     {
-        return _builder.Mode.Coats.FindEntity(Find(name));
+        return Viewport.Scene.FindShown(Find(name));
     }
 
     public void Dispose()

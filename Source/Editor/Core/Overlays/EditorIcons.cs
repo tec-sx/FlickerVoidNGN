@@ -11,7 +11,7 @@ namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
 /// The icons that show and pick entities the game draws nothing for: the icon of the entity's first component that names one
-/// (<see cref="ComponentIcons"/>: lights in their colour, cameras, probes, fog, indoor, camera cues), a trigger's or else a volume's
+/// (<see cref="ComponentIcons"/>: lights in their colour, cameras, probes, fog, indoor, camera cues, decals), a trigger's or else a volume's
 /// when none does, as those carry the others, else a diamond; a light's shows on a drawn entity too. They keep their size on screen
 /// and are drawn over everything, so a light inside a wall can still be clicked.
 /// </summary>

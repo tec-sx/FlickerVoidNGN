@@ -266,7 +266,7 @@ public sealed class DecalTool : ModeTool
 
         DecalDescription decal = _settings.Describe(_material);
         Quaternion rotation = DecalPose.Turn(_normal, _up, (float)_settings.Turn);
-        Entity under = _mode.Coats.FindEntity(_holder);
+        Entity under = scene.FindShown(_holder);
         _ghost!.Show(in decal, _point, rotation, under);
     }
 

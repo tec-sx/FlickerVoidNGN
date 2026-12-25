@@ -154,7 +154,7 @@ public sealed class DecalToolSettings : PaintPalette
 
         DecalLook look = Read(decal);
         StraylightGame game = Mode.Scene.Game;
-        Entity entity = Mode.Coats.FindEntity(decal);
+        Entity entity = Mode.Scene.FindShown(decal);
         if (!entity.IsNone)
         {
             Entity under = game.Transforms.GetParent(entity);
@@ -242,7 +242,7 @@ public sealed class DecalToolSettings : PaintPalette
     {
         under = string.Empty;
         StraylightGame game = Mode.Scene.Game;
-        Entity entity = Mode.Coats.FindEntity(decal);
+        Entity entity = Mode.Scene.FindShown(decal);
         if (entity.IsNone || !game.Graphics!.Decals.Has(entity))
         {
             return false;
@@ -273,7 +273,7 @@ public sealed class DecalToolSettings : PaintPalette
         Mode.Scene.ShowChanges();
         DecalLook look = new DecalLook();
         StraylightGame game = Mode.Scene.Game;
-        Entity entity = Mode.Coats.FindEntity(decal);
+        Entity entity = Mode.Scene.FindShown(decal);
         if (entity.IsNone || !game.Graphics!.Decals.Has(entity))
         {
             return look;

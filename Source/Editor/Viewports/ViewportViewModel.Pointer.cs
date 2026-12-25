@@ -92,8 +92,11 @@ public sealed partial class ViewportViewModel
         DoubleClickMesh(pixel, width, height, additive);
     }
 
-    /// <summary>Selects what is under the mouse in the scene: an icon first, then a mesh, or nothing; the game view has no icons.</summary>
-    public void SelectAt(Vector2 pixel, int width, int height) => SceneMode.SelectAt(pixel, width, height);
+    /// <summary>Selects what is under the mouse in the scene: an icon first, then a decal, then a mesh, or nothing; the game view has no icons.</summary>
+    public void SelectAt(Vector2 pixel, int width, int height)
+    {
+        SceneMode.SelectAt(pixel, width, height, false);
+    }
 
     public void PointerMoved(Vector2 pixel, int width, int height)
     {

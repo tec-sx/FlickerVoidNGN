@@ -1333,8 +1333,8 @@ public sealed class EditorView : IDisposable
 
     /// <summary>The box around the mesh the entity of the id draws, in the mesh's own space; false for none.</summary>
     /// <summary>
-    /// Whether the game draws something for the entity of the id: a mesh or an animated actor, of its own or of a part made in code
-    /// under it, such as a building's walls or a door's leaf (entities of the scene under it count as their own).
+    /// Whether the game draws something for the entity of the id: a mesh, an animated actor or a decal on what it hangs on, of its own or
+    /// of a part made in code under it, such as a building's walls or a door's leaf (entities of the scene under it count as their own).
     /// </summary>
     public bool IsDrawn(string id)
     {
@@ -1356,6 +1356,11 @@ public sealed class EditorView : IDisposable
         }
 
         if (Game.Animation.Animators.Has(entity))
+        {
+            return true;
+        }
+
+        if (graphics is not null && graphics.Decals.Has(entity) && !Game.Transforms.GetParent(entity).IsNone)
         {
             return true;
         }

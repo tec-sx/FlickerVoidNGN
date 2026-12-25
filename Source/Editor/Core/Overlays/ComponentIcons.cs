@@ -24,6 +24,7 @@ public sealed class ComponentIcons
         Add("fog", EditorIcon.Fog, false);
         Add("indoor", EditorIcon.Indoor, false);
         Add("cameraCue", EditorIcon.CameraCue, false);
+        Add("decal", EditorIcon.Decal, false);
         AddFallback("trigger", EditorIcon.Trigger);
         AddFallback("volume", EditorIcon.Volume);
     }

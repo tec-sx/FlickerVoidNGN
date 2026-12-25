@@ -365,7 +365,7 @@ public sealed class ViewportViewModelPaintTests : IDisposable
     {
         ViewportViewModel viewport = _builder.Build(ViewportViewModelPaintTestsBuilder.Wall + ", " + Crate);
         Straylight.Framework.Game game = viewport.Scene.Game;
-        Straylight.Framework.Entities.Entity crate = _builder.Mode.Coats.FindEntity(_builder.Find("Crate"));
+        Straylight.Framework.Entities.Entity crate = _builder.Viewport.Scene.FindShown(_builder.Find("Crate"));
         Straylight.Framework.Entities.Transform place = Straylight.Framework.Entities.Transform.Identity;
         place.Position = new Vector3(-6, 0, 2);
         Straylight.Framework.Entities.Entity lid = game.Entities.Create();

@@ -159,30 +159,23 @@ public sealed class CoatDocument
     /// <summary>What wears a thing's paint: something it hangs under that has some, else the thing itself.</summary>
     public SceneEntity FindWearer(SceneEntity thing)
     {
-        Entity entity = FindEntity(thing);
+        Entity entity = _scene.FindShown(thing);
         Entity worn = entity.IsNone ? entity : Coats.Find(entity, RenderLayers.World);
         SceneEntity? wearer = worn.IsNone ? null : _scene.FindPlaced(worn);
         return wearer is null ? thing : wearer;
     }
 
-    /// <summary>The thing in the game that shows the scene; none when it doesn't.</summary>
-    public Entity FindEntity(SceneEntity thing)
-    {
-        EntityId id;
-        return EntityId.TryParse(thing.Id, out id) ? Game.Names.Find(id) : Entity.None;
-    }
-
     /// <summary>The paint a thing wears in the game; null without any.</summary>
     public Coat? FindCoat(SceneEntity thing)
     {
-        Entity entity = FindEntity(thing);
+        Entity entity = _scene.FindShown(thing);
         return entity.IsNone || !Coats.Has(entity) ? null : Coats.Get(entity).Coat;
     }
 
     /// <summary>How many cells of its paint a metre of a thing has.</summary>
     public float GetCells(SceneEntity thing)
     {
-        Entity entity = FindEntity(thing);
+        Entity entity = _scene.FindShown(thing);
         Coat? coat = FindCoat(thing);
         if (coat is null)
         {
@@ -616,7 +609,7 @@ public sealed class CoatDocument
     // Its size in the world, which its cells are counted by.
     private Vector3 FindSize(SceneEntity thing)
     {
-        Entity entity = FindEntity(thing);
+        Entity entity = _scene.FindShown(thing);
         if (entity.IsNone)
         {
             return Vector3.One;

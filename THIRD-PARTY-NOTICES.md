@@ -22,7 +22,7 @@ Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-
 
 https://lucide.dev (v1.81.0)
 
-Used in: `Source/Editor/LucideIcons.cs` (the editor's icons, their paths copied by `icons.py` from `lucide-static`). Lucide is licensed under the [ISC License](https://github.com/lucide-icons/lucide/blob/main/LICENSE), Copyright Lucide Contributors; the icons it took from Feather are MIT, Copyright Cole Bemis.
+Used in: `Source/Editor/LucideIcons.cs` (the editor's icons, their paths copied by `icons.py` from `lucide-static`) and `Source/Editor/Core/Icons/Decal.png` (its `stamp`, rasterised to 64 px white). Lucide is licensed under the [ISC License](https://github.com/lucide-icons/lucide/blob/main/LICENSE), Copyright Lucide Contributors; the icons it took from Feather are MIT, Copyright Cole Bemis.
 
 ## Avalonia
 

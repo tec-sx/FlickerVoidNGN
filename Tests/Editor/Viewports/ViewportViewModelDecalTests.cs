@@ -5,6 +5,7 @@ using System.Numerics;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Paint;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
@@ -343,6 +344,69 @@ public sealed class ViewportViewModelDecalTests : IDisposable
     }
 
     [Fact]
+    public void AClickSelectsADecalAndTheNextOneWhatLiesBeneathIt()
+    {
+        const string Label = "{ \"id\": \"0000000000000005\", \"name\": \"Label\", \"parent\": \"0000000000000001\", \"transform\": { \"position\": [-2, 2, 0.25] }, \"volume\": { \"size\": [0.4, 0.4, 0.3] }, \"decal\": { \"material\": \"Materials/Stain.slmat\", \"order\": 4 } }";
+        ViewportViewModel viewport = _builder.BuildWithBrush(Old + ", " + Label);
+        Vector3 place = new Vector3(-2.15f, 1.85f, 0);
+        List<string> clicked = new List<string>();
+        viewport.Scene.View.Resize(ViewportViewModelPaintTestsBuilder.Width, ViewportViewModelPaintTestsBuilder.Height);
+
+        viewport.ChooseComposition();
+        for (int click = 0; click < 4; click++)
+        {
+            clicked.Add(ClickOn(place));
+        }
+
+        viewport.Paint.Choose(null);
+        viewport.ChoosePaint();
+        viewport.Paint.Choose(null);
+        string inPaint = ClickOn(place);
+        viewport.ChooseGreybox();
+        string inGreybox = ClickOn(place);
+
+        clicked.Should().Equal("Label", "Old poster", "Wall", "Label");
+        inPaint.Should().Be("Old poster", "with no tool in hand a click selects there too, on from the label");
+        inGreybox.Should().Be("Wall", "Greybox sees its shapes alone");
+    }
+
+    [Fact]
+    public void ADoubleClickOnADecalStaysWithIt()
+    {
+        ViewportViewModel viewport = _builder.BuildWithBrush(Old);
+        viewport.Scene.View.Resize(ViewportViewModelPaintTestsBuilder.Width, ViewportViewModelPaintTestsBuilder.Height);
+        viewport.ChooseComposition();
+        Vector3 place = new Vector3(-2.15f, 1.85f, 0);
+
+        string first = ClickOn(place);
+        Vector2 pixel = viewport.Camera.Project(place, ViewportViewModelPaintTestsBuilder.Width, ViewportViewModelPaintTestsBuilder.Height);
+        viewport.DoubleClicked(pixel, ViewportViewModelPaintTestsBuilder.Width, ViewportViewModelPaintTestsBuilder.Height, false);
+
+        first.Should().Be("Old poster");
+        viewport.Selection.Selected!.Name.Should().Be("Old poster");
+        viewport.IsComposition.Should().BeTrue("the wall beneath is a shape, which a double click would enter");
+    }
+
+    [Fact]
+    public void OnlyTheSelectedDecalShowsItsBox()
+    {
+        ViewportViewModel viewport = _builder.BuildWithBrush(Old);
+        viewport.ChooseComposition();
+        OverlayBuilder overlay = new OverlayBuilder();
+
+        viewport.Selection.Select(null);
+        viewport.BuildOverlay(overlay, ViewportViewModelPaintTestsBuilder.Height);
+        int without = overlay.Vertices.Length;
+        int icons = overlay.Icons.Length;
+        viewport.Selection.Select(_builder.Find("Old poster"));
+        viewport.BuildOverlay(overlay, ViewportViewModelPaintTestsBuilder.Height);
+
+        without.Should().Be(0);
+        icons.Should().Be(0);
+        overlay.Vertices.Length.Should().BeGreaterThanOrEqualTo(12 * 6, "a line of two triangles for each of its edges");
+    }
+
+    [Fact]
     public void ItGoesWithTheToolThePointerAndTheGamePlayed()
     {
         ViewportViewModel viewport = _builder.Build();
@@ -383,6 +447,14 @@ public sealed class ViewportViewModelDecalTests : IDisposable
     public void Dispose()
     {
         _builder.Dispose();
+    }
+
+    // What is selected after a click there.
+    private string ClickOn(Vector3 place)
+    {
+        _builder.Click(place);
+        SceneEntity? selected = _builder.Viewport.Selection.Selected;
+        return selected is null ? string.Empty : selected.Name;
     }
 
     private static bool IsNear(Vector3 found, Vector3 wanted)

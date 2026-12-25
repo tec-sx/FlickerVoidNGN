@@ -78,7 +78,7 @@ internal sealed class ViewportViewModelPaintTestsBuilder : IDisposable
             return 0;
         }
 
-        Matrix4x4 world = Viewport.Scene.Game.Transforms.GetWorld(Mode.Coats.FindEntity(Find(name)));
+        Matrix4x4 world = Viewport.Scene.Game.Transforms.GetWorld(Viewport.Scene.FindShown(Find(name)));
         Vector3 cells = Vector3.Transform(place, coat.GetWorldToCells(in world));
         Vector3 turned = Coat.Turn(side, cells);
         int across = (int)MathF.Floor(turned.X / Coat.CellsAcross);

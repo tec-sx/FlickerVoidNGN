@@ -90,6 +90,22 @@ public sealed class EditorIconsTests : IDisposable
     }
 
     [Fact]
+    public void ShowsAStampOnlyForADecalThatHangsOnNothing()
+    {
+        Entity wall = _builder.AddMesh(new Vector3(-1, 0, 0));
+        Entity poster = _builder.AddVolume(new Vector3(-1, 0, 0), "decal");
+        _builder.World.SetParent(poster, wall);
+        Entity loose = _builder.AddVolume(new Vector3(1, 0, 0), "decal");
+        _builder.World.ShowChanges();
+
+        _icons.Collect(_builder.World, null);
+
+        IconInstance icon = _icons.Icons.Should().ContainSingle("the other is seen on what it hangs on").Subject;
+        icon.Entity.Should().Be(loose);
+        icon.Icon.Should().Be(EditorIcon.Decal);
+    }
+
+    [Fact]
     public void ShowsCameraCuesByACueIconAtTheirArea()
     {
         Entity cue = _builder.AddCameraCue(new Vector3(2, 0, 0));
