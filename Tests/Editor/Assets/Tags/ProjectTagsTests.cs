@@ -30,6 +30,22 @@ public sealed class ProjectTagsTests : IDisposable
     }
 
     [Fact]
+    public void KeepsTheCommentsOfTheTagsFileAndOfTheFilesItRenamesTagsIn()
+    {
+        const string declared = "{\n  // What the street plays.\n  \"tags\": [\"Character\", \"Character.Fox\", \"Music\", \"Music.Drums\", \"Music.Drums.Cellar\", \"Weather\"]\n}\n";
+        const string scene = "{ \"entities\": [\n  // The inn.\n  { \"id\": \"0000000000000001\", \"trigger\": { \"requiredTags\": [\"Music.Drums\"] } }\n] }\n";
+        _builder.WithFile(ProjectTagsTestsBuilder.TagsFile, declared).WithFile("Main.slscene", scene);
+
+        _builder.Build();
+
+        _builder.Catalog.Names.Should().Contain("Weather", "a file with comments is read");
+        _builder.ReadFile(ProjectTagsTestsBuilder.TagsFile).Should().Contain("// What the street plays.");
+        _builder.Catalog.Rename("Music.Drums", "Music.Beats", out string? why).Should().BeTrue(why);
+        _builder.ReadFile("Main.slscene").Should().Be(scene.Replace("Drums", "Beats"));
+        _builder.ReadFile(ProjectTagsTestsBuilder.TagsFile).Should().Contain("// What the street plays.").And.Contain("\"Music.Beats\"");
+    }
+
+    [Fact]
     public void RenamesATagInEveryFileThatUsesItAndSaysWhichFilesChanged()
     {
         _builder.Build();

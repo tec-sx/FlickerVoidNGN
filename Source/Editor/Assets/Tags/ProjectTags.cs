@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Assets.References;
 using Straylight.Editor.Core.Tags;
+using Straylight.Editor.Persistence.Json;
+using Straylight.Engine.Services.Resources;
 
 namespace Straylight.Editor.Assets.Tags;
 
@@ -208,7 +210,7 @@ public sealed class ProjectTags(UnsavedContent content, string tagsFile, Func<st
         try
         {
             byte[] json = content.Read(tagsFile);
-            JsonNode? read = JsonNode.Parse(json);
+            JsonNode? read = JsonNode.Parse(json, null, JsonFiles.DocumentOptions);
             if (read?["tags"] is JsonArray tags)
             {
                 return [.. tags.Select(tag => tag?.GetValue<string>() ?? "").Where(tag => tag.Length > 0)];
@@ -235,9 +237,14 @@ public sealed class ProjectTags(UnsavedContent content, string tagsFile, Func<st
         string text = written.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine;
         byte[] json = Encoding.UTF8.GetBytes(text);
         string fullPath = content.GetFullPath(tagsFile);
-        if (File.Exists(fullPath) && File.ReadAllBytes(fullPath).AsSpan().SequenceEqual(json))
+        if (File.Exists(fullPath))
         {
-            return;
+            byte[] file = File.ReadAllBytes(fullPath);
+            json = JsonText.Update(file, json);
+            if (file.AsSpan().SequenceEqual(json))
+            {
+                return;
+            }
         }
 
         content.Write(tagsFile, json);

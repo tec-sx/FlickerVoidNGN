@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 
 using Straylight.Editor.Core.Scenes;
+using Straylight.Editor.Persistence.Json;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Framework;
 
@@ -94,7 +95,7 @@ public sealed class GraphicsSettings : ISettingsProvider
         public void Save()
         {
             string json = _scene.Game.Engine.Configuration.Write();
-            System.IO.File.WriteAllText(File, json);
+            JsonText.Save(File, json);
         }
 
         public void Reset()

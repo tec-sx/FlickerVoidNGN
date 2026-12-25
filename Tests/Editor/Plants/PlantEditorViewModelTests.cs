@@ -83,6 +83,24 @@ public sealed class PlantEditorViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AnotherAutumnKeepsTheCommentsOfThePlantsMaterialThroughUndoAndRedo()
+    {
+        const string leaf = "{\n  \"parent\": \"Extensions/Foliage/Materials/Leaf.slmat\",\n  \"parameters\": {\n    \"autumn\": [0.5, 0.25, 0.05] // rust\n  }\n}\n";
+        PlantEditorViewModel editor = _builder.WithFile("Foliage/Plant Leaf.slmat", leaf).Build("{ \"habit\": \"slender\", \"materials\": { \"leaf\": \"Foliage/Plant Leaf.slmat\" } }");
+
+        editor.Autumn.R = 0.75;
+        string changed = Encoding.UTF8.GetString(_builder.Content.Read("Foliage/Plant Leaf.slmat"));
+        _builder.Content.GetHistory(PlantEditorViewModelTestsBuilder.Path).Undo();
+        string undone = Encoding.UTF8.GetString(_builder.Content.Read("Foliage/Plant Leaf.slmat"));
+        _builder.Content.GetHistory(PlantEditorViewModelTestsBuilder.Path).Redo();
+        string redone = Encoding.UTF8.GetString(_builder.Content.Read("Foliage/Plant Leaf.slmat"));
+
+        changed.Should().Be(leaf.Replace("[0.5,", "[0.75,"));
+        undone.Should().Be(leaf);
+        redone.Should().Be(changed);
+    }
+
+    [Fact]
     public void ThePlantAndTheHabitsAreDrawnAndTheSeasonBaresIt()
     {
         PlantEditorViewModel editor = _builder.Build("{ \"habit\": \"round\" }");

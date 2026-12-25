@@ -19,6 +19,12 @@ internal sealed class PlantEditorViewModelTestsBuilder : IDisposable
         get { return _main.Content; }
     }
 
+    public PlantEditorViewModelTestsBuilder WithFile(string path, string text)
+    {
+        _main.WithFile(path, text);
+        return this;
+    }
+
     public PlantEditorViewModel Build(string text)
     {
         _main.WithFile(Path, text);

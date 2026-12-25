@@ -81,6 +81,35 @@ public sealed class SceneDocumentTests
     }
 
     [Fact]
+    public void SavesOnlyWhatChangedOverTheCommentsAndLayoutOfItsFile()
+    {
+        const string text = """
+            {
+              "entities": [
+                // Rings at noon.
+                { "id": "0000000000000001", "name": "Bell", "transform": { "position": [0, 1, 0] } },
+                { "id": "0000000000000002", "name": "Rope", "parent": "0000000000000001" }, // hemp
+              ],
+            }
+            """;
+        string file = Path.Combine(Path.GetTempPath(), "straylight-scene-" + Guid.NewGuid().ToString("N") + ".slscene");
+        File.WriteAllText(file, text);
+        try
+        {
+            SceneDocument document = SceneDocument.Parse("Scenes/Yard.slscene", text);
+            document.Entities[0].Entry[SceneEntity.NameKey] = "Big Bell";
+
+            document.Save(file);
+
+            File.ReadAllText(file).Should().Be(text.Replace("\"Bell\"", "\"Big Bell\""));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void RefusesTextThatIsNoScene()
     {
         Action parse = () => SceneDocument.Parse("Scenes/Bad.slscene", "[1, 2]");

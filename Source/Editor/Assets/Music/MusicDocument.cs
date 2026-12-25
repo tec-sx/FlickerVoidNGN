@@ -29,6 +29,12 @@ public sealed class MusicDocument
     public void Hold()
     {
         byte[] contents = MusicFiles.Write(Arrangement);
-        _content.Edit(Path, contents);
+        _content.Edit(Path, contents, Rewrite);
+    }
+
+    private static byte[] Rewrite(byte[] contents)
+    {
+        MusicArrangement read = MusicFiles.Read(contents);
+        return MusicFiles.Write(read);
     }
 }

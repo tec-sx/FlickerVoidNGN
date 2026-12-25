@@ -248,15 +248,17 @@ public sealed class ConfigurationManager
     }
 
     /// <summary>
-    /// The game's settings: the saved variables that differ from their defaults, by name, and what its file gives for those nobody has
-    /// declared here, such as the sound's in a program with no sound.
+    /// The game's settings: the saved variables that differ from their defaults or have the value its file gives, by name, and what the
+    /// file gives for those nobody has declared here, such as the sound's in a program with no sound.
     /// </summary>
     public string Write()
     {
         List<ConfigVariable> changed = new List<ConfigVariable>();
         foreach (ConfigVariable variable in _variables)
         {
-            if (variable.Saved && !variable.IsDefault)
+            string? given;
+            bool isGiven = _gameTexts.TryGetValue(variable.Name, out given) && string.Equals(variable.Text, given, StringComparison.Ordinal);
+            if (variable.Saved && (isGiven || !variable.IsDefault))
             {
                 changed.Add(variable);
             }

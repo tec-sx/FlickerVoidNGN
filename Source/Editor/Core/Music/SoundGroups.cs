@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Straylight.Editor.Music.Files;
+using Straylight.Editor.Persistence.Json;
+using Straylight.Engine.Services.Resources;
 using Straylight.Framework.Audio;
 
 namespace Straylight.Editor.Core.Music;
@@ -382,7 +384,7 @@ public sealed class SoundGroups
 
         try
         {
-            return JsonNode.Parse(bytes) as JsonObject;
+            return JsonNode.Parse(bytes, null, JsonFiles.DocumentOptions) as JsonObject;
         }
         catch (JsonException)
         {
@@ -394,6 +396,12 @@ public sealed class SoundGroups
     {
         string text = json.ToJsonString(Indented) + Environment.NewLine;
         byte[] bytes = Encoding.UTF8.GetBytes(text);
+        byte[]? file = _services.ReadFile(path);
+        if (file is not null)
+        {
+            bytes = JsonText.Update(file, bytes);
+        }
+
         _services.WriteFile?.Invoke(path, bytes);
     }
 }

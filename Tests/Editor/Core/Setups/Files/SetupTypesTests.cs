@@ -33,6 +33,19 @@ public sealed class SetupTypesTests
     }
 
     [Fact]
+    public void ReadsASetupWithComments()
+    {
+        SetupTypes types = new SetupTypesTestsBuilder().Build();
+        byte[] plain = SetupTypesTestsBuilder.GetBytes(SetupTypesTestsBuilder.Keeper);
+        byte[] commented = SetupTypesTestsBuilder.GetBytes("// The keeper.\n" + SetupTypesTestsBuilder.Keeper);
+
+        PoseGraphFile file = types.ReadSetup("Keeper.slanim", commented);
+
+        byte[] written = types.Write(file);
+        written.Should().Equal(types.Write(types.ReadSetup("Keeper.slanim", plain)));
+    }
+
+    [Fact]
     public void KeepsTheKindsOfPartsWhereAToolDrewThemTheNotesInvertedConditionsAndTheStance()
     {
         JsonNode written = WriteKeeper();

@@ -144,15 +144,26 @@ public sealed partial class TextureEditorViewModel : ObservableObject, IDisposab
 
     private void HandleEdited()
     {
+        byte[] contents = Write((TextureSettings)_settings);
+        _content.Edit(_settingsPath, contents, Rewrite);
+        ShowPreview();
+    }
+
+    private static byte[] Write(TextureSettings settings)
+    {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream, WriterOptions))
         {
-            JsonSerializer.Serialize(writer, (TextureSettings)_settings, FormatsJsonContext.Default.TextureSettings);
+            JsonSerializer.Serialize(writer, settings, FormatsJsonContext.Default.TextureSettings);
         }
 
-        byte[] contents = stream.ToArray();
-        _content.Edit(_settingsPath, contents);
-        ShowPreview();
+        return stream.ToArray();
+    }
+
+    private static byte[] Rewrite(byte[] contents)
+    {
+        TextureSettings read = JsonSerializer.Deserialize(contents, FormatsJsonContext.Default.TextureSettings) ?? new TextureSettings();
+        return Write(read);
     }
 
     private void ShowPreview()

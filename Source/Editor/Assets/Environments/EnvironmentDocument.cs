@@ -17,8 +17,7 @@ public sealed class EnvironmentDocument
         _content = content;
         Path = path;
         byte[] contents = content.Read(path);
-        string text = Encoding.UTF8.GetString(contents);
-        Environment = EnvironmentCurves.Read(text);
+        Environment = Read(contents);
     }
 
     public string Path { get; }
@@ -28,8 +27,25 @@ public sealed class EnvironmentDocument
     /// <summary>Keeps the environment as the file's unsaved contents.</summary>
     public void Hold()
     {
-        string text = Environment.Write();
-        byte[] contents = Encoding.UTF8.GetBytes(text);
-        _content.Edit(Path, contents);
+        byte[] contents = Write(Environment);
+        _content.Edit(Path, contents, Rewrite);
+    }
+
+    private static EnvironmentCurves Read(byte[] contents)
+    {
+        string text = Encoding.UTF8.GetString(contents);
+        return EnvironmentCurves.Read(text);
+    }
+
+    private static byte[] Write(EnvironmentCurves environment)
+    {
+        string text = environment.Write();
+        return Encoding.UTF8.GetBytes(text);
+    }
+
+    private static byte[] Rewrite(byte[] contents)
+    {
+        EnvironmentCurves read = Read(contents);
+        return Write(read);
     }
 }

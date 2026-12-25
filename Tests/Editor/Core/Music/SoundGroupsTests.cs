@@ -44,6 +44,19 @@ public sealed class SoundGroupsTests
     }
 
     [Fact]
+    public void ChangesTheGroupOfASoundWithCommentsAndKeepsThem()
+    {
+        const string bark = """{ "files": [ "Sounds/DogBark1.wav" ], /* far */ "gain": 0.50, "group": "Sound.Drums" }""";
+        SoundGroupsTestsBuilder builder = new();
+        builder.WithGroups("Sound.Bass", "Sound.Drums").WithFile("Sounds/DogBark1.wav").WithSound("Sounds/DogBark.slsound", bark);
+        SoundGroups groups = builder.Build();
+
+        groups.SetGroup(["Sounds/DogBark.slsound"], Bass);
+
+        builder.Files["Sounds/DogBark.slsound"].Should().Be(bark.Replace("Sound.Drums", "Sound.Bass"));
+    }
+
+    [Fact]
     public void ChangesTheGroupOfASoundKeepingTheRestOfIt()
     {
         SoundGroupsTestsBuilder builder = new();

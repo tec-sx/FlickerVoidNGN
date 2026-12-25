@@ -157,7 +157,7 @@ public sealed class MainWindowViewModelSaveTests : IDisposable
         main.Viewport.Status.Should().Contain("B.slflow").And.Contain("built").And.Contain("Retry");
         main.UnsavedPaths.Should().Equal(second);
         main.UnsavedCount.Should().Be(1);
-        _builder.Content.Read(second).Should().Equal(changed);
+        Encoding.UTF8.GetString(_builder.Content.Read(second)).Should().Contain("\"nodes\": []");
         Directory.Delete(blocked);
         main.SaveAll().Should().BeTrue();
         main.HasUnsavedChanges.Should().BeFalse();

@@ -13,6 +13,7 @@ using Straylight.Editor.Core.Landscape;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Creations;
 using Straylight.Editor.Game;
+using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Foliage.Plants;
 
 namespace Straylight.Editor.Plants;
@@ -396,7 +397,7 @@ public sealed partial class PlantEditorViewModel : CreationViewModel
         if (IsOwnMaterial())
         {
             byte[] contents = Content.Read(_traits.LeafMaterial);
-            JsonNode? material = JsonNode.Parse(contents);
+            JsonNode? material = JsonNode.Parse(contents, null, JsonFiles.DocumentOptions);
             color = material?["parameters"]?["autumn"] as JsonArray;
         }
 
@@ -420,7 +421,7 @@ public sealed partial class PlantEditorViewModel : CreationViewModel
         if (IsOwnMaterial())
         {
             byte[] before = Content.Read(path);
-            material = (JsonObject)JsonNode.Parse(before)!;
+            material = (JsonObject)JsonNode.Parse(before, null, JsonFiles.DocumentOptions)!;
         }
         else
         {

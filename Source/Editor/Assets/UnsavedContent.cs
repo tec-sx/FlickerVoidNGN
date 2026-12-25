@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using Straylight.Editor.Core.Undo;
+using Straylight.Editor.Persistence.Json;
 
 namespace Straylight.Editor.Assets;
 
@@ -122,8 +123,11 @@ public sealed class UnsavedContent : IContentManager
         return File.ReadAllBytes(fullPath);
     }
 
-    /// <summary>Holds new contents for a file the editor edits, such as a material, without saving them, and reports the file changed.</summary>
-    public void Edit(string path, byte[] contents)
+    /// <summary>
+    /// Holds new contents for a file the editor edits, such as a material, without saving them, and reports the file changed. They are
+    /// written over the text on disk, whose comments and layout stay; <paramref name="rewrite"/> as in <see cref="JsonText.Update"/>.
+    /// </summary>
+    public void Edit(string path, byte[] contents, Func<byte[], byte[]>? rewrite = null)
     {
         string fullPath = GetFullPath(path);
         bool tracked = TrackedExtensions.Any(extension => fullPath.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
@@ -132,27 +136,31 @@ public sealed class UnsavedContent : IContentManager
             throw new ArgumentException($"{path} is not a file whose edits are kept unsaved.", nameof(path));
         }
 
+        byte[]? onDisk = ReadDisk(fullPath);
+        byte[] text = onDisk is null ? contents : JsonText.Update(onDisk, contents, rewrite);
         UndoHistory history = GetHistory(path);
         if (!history.IsApplying)
         {
-            byte[]? before = TryRead(path);
-            ContentStep step = new(this, path, before, contents);
+            byte[]? before = _unsaved.GetValueOrDefault(fullPath) ?? onDisk;
+            ContentStep step = new(this, path, before, text);
             history.Record(step);
         }
 
-        Hold(fullPath, contents);
+        Hold(fullPath, text);
     }
 
     /// <summary>
-    /// Holds new contents whose undo another history keeps, as a ground's tiles, whose strokes are the scene's steps; contents the disk
-    /// has already leave nothing unsaved.
+    /// Holds new contents as <see cref="Edit"/> does, whose undo another history keeps, as a ground's tiles, whose strokes are the scene's
+    /// steps; contents the disk has already leave nothing unsaved.
     /// </summary>
     public void Keep(string path, byte[] contents)
     {
         string fullPath = GetFullPath(path);
-        if (!HoldsOnDisk(fullPath, contents))
+        byte[]? onDisk = ReadDisk(fullPath);
+        byte[] text = onDisk is null ? contents : JsonText.Update(onDisk, contents);
+        if (onDisk is null || !onDisk.AsSpan().SequenceEqual(text))
         {
-            Hold(fullPath, contents);
+            Hold(fullPath, text);
         }
         else
         {
@@ -208,18 +216,6 @@ public sealed class UnsavedContent : IContentManager
         if (added)
         {
             UnsavedChanged?.Invoke();
-        }
-    }
-
-    private byte[]? TryRead(string path)
-    {
-        try
-        {
-            return Read(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return null;
         }
     }
 
@@ -410,14 +406,25 @@ public sealed class UnsavedContent : IContentManager
 
     private static bool HoldsOnDisk(string fullPath, byte[] contents)
     {
+        byte[]? onDisk = ReadDisk(fullPath);
+        return onDisk is not null && onDisk.AsSpan().SequenceEqual(contents);
+    }
+
+    /// <summary>The file's contents on disk; null without one that can be read.</summary>
+    private static byte[]? ReadDisk(string fullPath)
+    {
+        if (!File.Exists(fullPath))
+        {
+            return null;
+        }
+
         try
         {
-            byte[] onDisk = File.ReadAllBytes(fullPath);
-            return onDisk.AsSpan().SequenceEqual(contents);
+            return File.ReadAllBytes(fullPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 

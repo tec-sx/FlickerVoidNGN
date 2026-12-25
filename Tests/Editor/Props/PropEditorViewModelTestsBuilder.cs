@@ -11,6 +11,7 @@ using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Props;
 using Straylight.Editor.Core.Scenes;
 using Straylight.Editor.Props;
+using Straylight.Engine.Services.Resources;
 using Straylight.Extensions.Props;
 using Straylight.Extensions.Props.Files;
 
@@ -70,7 +71,7 @@ internal sealed class PropEditorViewModelTestsBuilder : IDisposable
 
     public JsonObject ReadFile(string path)
     {
-        return (JsonObject)JsonNode.Parse(Content.Read(path))!;
+        return (JsonObject)JsonNode.Parse(Content.Read(path), null, JsonFiles.DocumentOptions)!;
     }
 
     public string ReadText()
@@ -82,7 +83,7 @@ internal sealed class PropEditorViewModelTestsBuilder : IDisposable
     public PropFile ReadProp()
     {
         List<string> problems = new List<string>();
-        using JsonDocument document = JsonDocument.Parse(Content.Read(Path));
+        using JsonDocument document = JsonDocument.Parse(Content.Read(Path), JsonFiles.DocumentOptions);
         PropsExtension extension = Main.Viewport.Scene.Game.Modules.Get<PropsExtension>();
         PropFile file = PropFile.Read(document.RootElement, Path, extension.Props.Matter, problems)!;
         problems.Should().BeEmpty();

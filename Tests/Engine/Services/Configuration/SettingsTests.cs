@@ -154,7 +154,7 @@ public class SettingsTests
     {
         ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
         ConfigurationManager configuration = _builder.WithVariable(scale).Build();
-        configuration.Apply("""{ "snd.Volume": 0.5, "ui.Title": true, "snd.Device": "Headphones", "snd.Track": "007" }""");
+        configuration.Apply("""{ "snd.Volume": 0.50, "ui.Title": true, "snd.Device": "Headphones", "snd.Track": "007" }""");
         scale.Set(0.25f);
 
         string json = configuration.Write();
@@ -169,6 +169,22 @@ public class SettingsTests
             }
 
             """);
+    }
+
+    [Fact]
+    public void WritesADefaultItsFileGivesUntilItIsSetToAnotherValue()
+    {
+        ConfigVariable scale = ConfigVariable.CreateNumber("time.Scale", "Game speed.", 1f);
+        ConfigVariable cascades = ConfigVariable.CreateInteger("r.Cascades", "Shadow cascades.", 4);
+        ConfigurationManager configuration = _builder.WithVariable(scale).WithVariable(cascades).Build();
+        configuration.Apply("""{ "time.Scale": 1.0, "r.Cascades": 2 }""");
+
+        string given = configuration.Write();
+        cascades.Reset();
+        string reset = configuration.Write();
+
+        given.ReplaceLineEndings("\n").Should().Be("{\n  \"r.Cascades\": 2,\n  \"time.Scale\": 1\n}\n");
+        reset.ReplaceLineEndings("\n").Should().Be("{\n  \"time.Scale\": 1\n}\n");
     }
 
     [Fact]

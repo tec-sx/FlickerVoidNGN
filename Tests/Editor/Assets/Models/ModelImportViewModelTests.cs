@@ -466,6 +466,19 @@ public sealed class ModelImportViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ChangingASettingKeepsTheCommentsOfTheModelsSettingsFile()
+    {
+        const string text = "{\n  // Made in centimetres.\n  \"scale\": 0.010,\n  \"normals\": \"smooth\"\n}\n";
+        AssetBrowserViewModel browser = _builder.WithModel("Fox.glb", static model => model.WithJoints()).WithFile("Fox.glb.slimport", text).Build();
+        browser.SelectedAsset = browser.Assets.Single(static asset => asset.Path == "Fox.glb");
+        browser.Reimport();
+
+        browser.ModelImport!.Selected!.Scale = 0.02f;
+
+        _builder.ReadText("Fox.glb.slimport").Should().Be(text.Replace("0.010", "0.02"));
+    }
+
+    [Fact]
     public void AModelThatWasNotImportedCanBeReimportedToChangeItsSettings()
     {
         AssetBrowserViewModel browser = _builder.WithModel("Fox.glb", static model => model.WithJoints()).Build();
