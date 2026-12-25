@@ -159,8 +159,8 @@ bool LayDecal(FrameData frame, Decal decal, SamplerState sampler, Place place, b
         float width;
         float height;
         PICTURE(material.Texture).GetDimensions(width, height);
-        float2 rim = min(max(abs(lie.UvX) + abs(lie.UvY), 0.5 / float2(width, height)), 0.5 * decal.Tiling);
-        lie.Uv = clamp(lie.Uv, rim, decal.Tiling - rim);
+        float2 inset = min(max(abs(lie.UvX) + abs(lie.UvY), 0.5 / float2(width, height)), 0.5 * decal.Tiling);
+        lie.Uv = clamp(lie.Uv, inset, decal.Tiling - inset);
     }
 
     Paint paint = ReadPaint(frame, material, sampler, lie, place.ToCamera, place.Normal);
