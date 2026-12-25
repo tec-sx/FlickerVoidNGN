@@ -288,6 +288,85 @@ public sealed class Coat : IDisposable
         return true;
     }
 
+    /// <summary>The same paint apart from it, such as what a stroke that is taken back is compared with.</summary>
+    public Coat Copy()
+    {
+        Coat copy = new Coat(Cell, Scale);
+        copy.SetRoom(_count);
+        Array.Copy(_keys, copy._keys, _count);
+        Array.Copy(_layers, copy._layers, _count);
+        Array.Copy(_samples, copy._samples, _count * BrickCorners);
+        for (int brick = 0; brick < _count; brick++)
+        {
+            copy.Enter(_keys[brick], brick, _layers[brick]);
+        }
+
+        copy._count = _count;
+        copy._boxIsOld = true;
+        return copy;
+    }
+
+    /// <summary>
+    /// Makes a key's brick what <see cref="GetLayers"/> and <see cref="GetSamples"/> gave of it in a copy; one of no layers is taken
+    /// away. False when there is no room for one more.
+    /// </summary>
+    public bool Put(uint key, ushort layers, ReadOnlySpan<byte> samples)
+    {
+        int brick = Find(key);
+        if (layers == 0)
+        {
+            if (brick >= 0)
+            {
+                Remove(brick);
+            }
+
+            return true;
+        }
+
+        if (samples.Length != BrickBytes || !AreInOrder(layers))
+        {
+            throw new ArgumentException("A brick has " + BrickBytes + " amounts, and its layers from the lowest up.");
+        }
+
+        if (brick < 0)
+        {
+            brick = Add(key);
+        }
+
+        if (brick < 0)
+        {
+            return false;
+        }
+
+        SetLayers(brick, layers);
+        Span<byte> kept = GetSamples(brick);
+        samples.CopyTo(kept);
+        MarkChanged(brick);
+        return true;
+    }
+
+    /// <summary>
+    /// Gives the layers other numbers, their paint going along: what each is from now, by the number it had. 0, and none at all, takes
+    /// a layer's paint away.
+    /// </summary>
+    public void Renumber(ReadOnlySpan<byte> numbers)
+    {
+        for (int layer = 1; layer < numbers.Length; layer++)
+        {
+            ReadOnlySpan<byte> others = numbers.Slice(layer + 1);
+            if (numbers[layer] > MostLayers || (numbers[layer] != 0 && others.Contains(numbers[layer])))
+            {
+                throw new ArgumentException("Two layers can't be one, and none is past " + MostLayers + ".", nameof(numbers));
+            }
+        }
+
+        // From the last down: what takes the place of a brick that goes was seen already.
+        for (int brick = _count - 1; brick >= 0; brick--)
+        {
+            Renumber(brick, numbers);
+        }
+    }
+
     /// <summary>Tells that a brick's amounts were written, so what is drawn follows.</summary>
     public void MarkChanged(int brick)
     {
@@ -632,6 +711,63 @@ public sealed class Coat : IDisposable
         }
 
         return layers;
+    }
+
+    private void Renumber(int brick, ReadOnlySpan<byte> numbers)
+    {
+        ushort layers = _layers[brick];
+        Span<int> from = stackalloc int[BrickLayers];
+        Span<int> to = stackalloc int[BrickLayers];
+        int kept = 0;
+        for (int channel = 0; channel < BrickLayers; channel++)
+        {
+            int layer = GetLayer(layers, channel);
+            int number = layer < numbers.Length ? numbers[layer] : 0;
+            if (layer == 0 || number == 0)
+            {
+                continue;
+            }
+
+            int place = kept;
+            while (place > 0 && to[place - 1] > number)
+            {
+                to[place] = to[place - 1];
+                from[place] = from[place - 1];
+                place--;
+            }
+
+            to[place] = number;
+            from[place] = channel;
+            kept++;
+        }
+
+        if (kept == 0)
+        {
+            Remove(brick);
+            return;
+        }
+
+        int renumbered = 0;
+        for (int channel = 0; channel < kept; channel++)
+        {
+            renumbered |= to[channel] << (channel * 4);
+        }
+
+        Span<uint> samples = GetWords(brick);
+        for (int corner = 0; corner < samples.Length; corner++)
+        {
+            uint amounts = samples[corner];
+            uint moved = 0;
+            for (int channel = 0; channel < kept; channel++)
+            {
+                moved |= ((amounts >> (from[channel] * 8)) & 0xFF) << (channel * 8);
+            }
+
+            samples[corner] = moved;
+        }
+
+        SetLayers(brick, (ushort)renumbered);
+        MarkChanged(brick);
     }
 
     // The box of a brick, in cells along the thing's own axes.

@@ -23,6 +23,7 @@ public sealed class Mesh : IDisposable
     private int _partCount;
     private int _levelCount;
     private int _jointCount;
+    private uint _version;
     private string[] _morphs;
     private bool _disposed;
 
@@ -80,6 +81,15 @@ public sealed class Mesh : IDisposable
         }
     }
 
+    /// <summary>Another number after each change of its contents, which no other mesh's have.</summary>
+    public uint Version
+    {
+        get
+        {
+            return _version;
+        }
+    }
+
     /// <summary>The names of its morphs, in the order a pose weighs them.</summary>
     public ReadOnlySpan<string> Morphs
     {
@@ -108,8 +118,9 @@ public sealed class Mesh : IDisposable
         _table.Release(this);
     }
 
-    internal void Describe(Bounds box, BoundingSphere sphere, int partCount, int levelCount, int jointCount, string[] morphs)
+    internal void Describe(uint version, Bounds box, BoundingSphere sphere, int partCount, int levelCount, int jointCount, string[] morphs)
     {
+        _version = version;
         _box = box;
         _sphere = sphere;
         _partCount = partCount;

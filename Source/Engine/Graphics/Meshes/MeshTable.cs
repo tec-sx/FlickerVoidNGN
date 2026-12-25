@@ -155,6 +155,16 @@ public sealed class MeshTable : IDisposable
         Describe(row);
     }
 
+    /// <summary>
+    /// The meshes as the graphics card has them, all read back at once. It waits until the card has done what it was given: for a tool
+    /// that needs a mesh's own triangles, never for a frame of the game.
+    /// </summary>
+    public MeshCopy[] Read(ReadOnlySpan<Mesh> meshes)
+    {
+        _device.MainThread.Assert();
+        return MeshReader.Read(_device, this, meshes);
+    }
+
     internal bool TryFind(string name, out MeshHandle mesh)
     {
         int row;
@@ -667,7 +677,7 @@ public sealed class MeshTable : IDisposable
 
         int[] starts = _levelStarts[row]!;
         int partCount = _parts[row]!.Length;
-        mesh.Describe(_boxes[row], _spheres[row], partCount, starts.Length - 1, jointCount, morphs);
+        mesh.Describe(_places[row].Version, _boxes[row], _spheres[row], partCount, starts.Length - 1, jointCount, morphs);
     }
 
     private string? CheckIndices(ReadOnlySpan<byte> file)

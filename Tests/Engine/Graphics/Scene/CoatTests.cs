@@ -293,6 +293,124 @@ public sealed class CoatTests
     }
 
     [Fact]
+    public void ACopyIsApartFromIt()
+    {
+        Coat coat = CoatTestsBuilder.BuildPainted(200, 1);
+        byte[] before = CoatTestsBuilder.Save(coat);
+
+        Coat copy = coat.Copy();
+        coat.Remove(3);
+        coat.GetSamples(0).Fill(9);
+        coat.Add(CoatTestsBuilder.KeyOf(700));
+
+        copy.Cell.Should().Be(coat.Cell);
+        copy.Scale.Should().Be(coat.Scale);
+        copy.Count.Should().Be(200);
+        copy.Find(CoatTestsBuilder.KeyOf(700)).Should().Be(-1);
+        CoatTestsBuilder.Save(copy).Should().Equal(before);
+        copy.Add(CoatTestsBuilder.KeyOf(701));
+        coat.Find(CoatTestsBuilder.KeyOf(701)).Should().Be(-1);
+    }
+
+    [Fact]
+    public void PutsABrickBackAsItWas()
+    {
+        Coat coat = CoatTestsBuilder.BuildPainted(30, 1);
+        Coat before = coat.Copy();
+        byte[] file = CoatTestsBuilder.Save(coat);
+        uint painted = CoatTestsBuilder.KeyOf(5);
+        uint gone = CoatTestsBuilder.KeyOf(6);
+        uint made = CoatTestsBuilder.KeyOf(90);
+        int brick = coat.Find(painted);
+        coat.AddLayer(brick, 15);
+        coat.GetSamples(brick).Fill(80);
+        coat.Remove(coat.Find(gone));
+        coat.AddLayer(coat.Add(made), 2);
+        uint changes = coat.Changes;
+
+        coat.Put(painted, before.GetLayers(before.Find(painted)), before.GetSamples(before.Find(painted))).Should().BeTrue();
+        coat.Put(gone, before.GetLayers(before.Find(gone)), before.GetSamples(before.Find(gone))).Should().BeTrue();
+        coat.Put(made, 0, default).Should().BeTrue();
+
+        coat.Count.Should().Be(30);
+        CoatTestsBuilder.Save(coat).Should().Equal(file);
+        coat.Changes.Should().NotBe(changes);
+        coat.Put(made, 0, default).Should().BeTrue("there is nothing of it to take away");
+    }
+
+    [Fact]
+    public void RefusesABrickThatCantBe()
+    {
+        Coat coat = new Coat();
+        byte[] samples = new byte[Coat.BrickBytes];
+
+        Action outOfOrder = () => coat.Put(Coat.KeyOf(0, 0, 0, 0), 0x12, samples);
+        Action tooShort = () => coat.Put(Coat.KeyOf(0, 0, 0, 0), 0x1, samples.AsSpan(1));
+
+        outOfOrder.Should().Throw<ArgumentException>();
+        tooShort.Should().Throw<ArgumentException>();
+        coat.Count.Should().Be(0);
+    }
+
+    [Fact]
+    public void LayersThatChangePlacesTakeTheirPaintAlong()
+    {
+        Coat coat = new Coat();
+        int brick = coat.Add(Coat.KeyOf(0, 0, 0, 0));
+        coat.AddLayer(brick, 1);
+        coat.AddLayer(brick, 2);
+        coat.AddLayer(brick, 3);
+        coat.GetSamples(brick)[0] = 10;
+        coat.GetSamples(brick)[1] = 20;
+        coat.GetSamples(brick)[2] = 30;
+        int other = coat.Add(Coat.KeyOf(1, 0, 0, 0));
+        coat.AddLayer(other, 3);
+        coat.GetSamples(other)[8] = 99;
+        uint changes = coat.Changes;
+        byte[] numbers = new byte[] { 0, 3, 1, 2, 4 };
+
+        coat.Renumber(numbers);
+
+        coat.GetLayers(brick).Should().Be(0x321);
+        coat.GetSamples(brick).Slice(0, 4).ToArray().Should().Equal(20, 30, 10, 0);
+        coat.FindChannel(other, 2).Should().Be(0);
+        coat.GetSamples(other)[8].Should().Be(99);
+        coat.Changes.Should().NotBe(changes);
+        coat.Find(Coat.KeyOf(0, 0, 0, 0)).Should().Be(brick);
+        CoatTestsBuilder.Read(CoatTestsBuilder.Save(coat)).Count.Should().Be(2);
+    }
+
+    [Fact]
+    public void ALayerTakenAwayLeavesTheOthersAndNoEmptyBricks()
+    {
+        Coat coat = new Coat();
+        for (int number = 0; number < 40; number++)
+        {
+            int brick = coat.Add(CoatTestsBuilder.KeyOf(number));
+            coat.AddLayer(brick, 2);
+            if (number % 2 == 0)
+            {
+                coat.AddLayer(brick, 5);
+                coat.GetSamples(brick)[1] = (byte)(number + 1);
+            }
+
+            coat.GetSamples(brick)[0] = 200;
+        }
+
+        byte[] numbers = new byte[] { 0, 1, 0, 2, 3, 4 };
+
+        coat.Renumber(numbers);
+
+        coat.Count.Should().Be(20, "a brick with nothing but the layer goes with it");
+        for (int number = 0; number < 40; number += 2)
+        {
+            int brick = coat.Find(CoatTestsBuilder.KeyOf(number));
+            coat.GetLayers(brick).Should().Be(4);
+            coat.GetSamples(brick)[0].Should().Be((byte)(number + 1));
+        }
+    }
+
+    [Fact]
     public void AChangeIsTold()
     {
         Coat coat = CoatTestsBuilder.BuildPainted(3, 1);

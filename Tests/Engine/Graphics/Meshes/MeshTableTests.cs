@@ -152,6 +152,66 @@ public sealed class MeshTableTests : IDisposable
     }
 
     [Fact]
+    public void ReadsBackMeshesWithTheTrianglesOfTheirFinestLevel()
+    {
+        ModelFileWriter model = new ModelFileWriter();
+        model.Add(Quad, QuadIndices, "Body_LOD1", "Root");
+        model.Add(Quad, QuadIndices, "Body", "Root");
+        model.Add(Triangle, TriangleIndices, "Hat");
+        _builder.Files.Add("Statue.slmodel", model.Write());
+        MeshTable meshes = _builder.Build().Meshes;
+        Mesh statue = _builder.Resources.Load<Mesh>("Statue.slmodel");
+        VertexAttributes[] attributes = new VertexAttributes[4];
+        Array.Fill(attributes, new VertexAttributes(Vector3.UnitY, new Vector2(3, 5)));
+        MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4) };
+        MeshData data = new MeshData { Positions = Quad, Attributes = attributes, Indices = QuadIndices, Parts = parts };
+        Mesh lid = meshes.Add("Lid", data);
+        Mesh nothing = meshes.Add("Nothing", new MeshData());
+
+        MeshCopy[] copies = meshes.Read(new Mesh[] { statue, nothing, lid });
+
+        copies.Should().HaveCount(3);
+        copies[0].Positions.Should().Equal(Quad[0], Quad[1], Quad[2], Quad[3], Quad[0], Quad[1], Quad[2], Quad[3], Triangle[0], Triangle[1], Triangle[2]);
+        copies[0].Attributes[9].Normal.Should().Be(Vector3.UnitY);
+        copies[0].Parts.Should().Equal(1, 2);
+        copies[0].Starts.Should().Equal(0, 6, 9);
+        copies[0].Indices.Should().Equal(4u, 5u, 6u, 4u, 6u, 7u, 8u, 9u, 10u);
+        copies[1].Positions.Should().BeEmpty();
+        copies[1].Indices.Should().BeEmpty();
+        copies[1].Starts.Should().Equal(0);
+        copies[2].Positions.Should().Equal(Quad);
+        copies[2].Attributes[3].Uv.Should().Be(new Vector2(3, 5));
+        copies[2].Indices.Should().Equal(QuadIndices);
+        copies[2].Version.Should().Be(lid.Version);
+    }
+
+    [Fact]
+    public void AMeshsVersionTellsWhetherACopyIsOld()
+    {
+        MeshTable meshes = _builder.Build().Meshes;
+        VertexAttributes[] attributes = new VertexAttributes[4];
+        MeshPart[] parts = new MeshPart[] { new MeshPart(0, 6, 0, 4) };
+        MeshData data = new MeshData { Positions = Quad, Attributes = attributes, Indices = QuadIndices, Parts = parts };
+        Mesh lid = meshes.Add("Lid", data);
+        MeshCopy before = meshes.Read(new Mesh[] { lid })[0];
+        Vector3[] raised = new Vector3[4];
+        for (int corner = 0; corner < raised.Length; corner++)
+        {
+            raised[corner] = Quad[corner] + Vector3.UnitY;
+        }
+
+        data.Positions = raised;
+        meshes.Update(lid, data);
+
+        lid.Version.Should().NotBe(before.Version);
+        MeshCopy after = meshes.Read(new Mesh[] { lid })[0];
+        after.Positions.Should().Equal(raised);
+        after.Version.Should().Be(lid.Version);
+        lid.Dispose();
+        meshes.Read(new Mesh[] { lid })[0].Positions.Should().BeEmpty("there is none any more");
+    }
+
+    [Fact]
     public void MakesThePartsPaintingsAndReleasesThemWithTheMesh()
     {
         ModelFileWriter model = new ModelFileWriter();

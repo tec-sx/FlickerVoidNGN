@@ -72,6 +72,28 @@ public sealed class CoatTableTests : IDisposable
     }
 
     [Fact]
+    public void TellsWhoseCoatALookWears()
+    {
+        Game game = _builder.Build();
+        Entity house = _builder.AddEntity(Vector3.Zero);
+        Entity wall = AddBox("Wall", house);
+        Entity shelf = AddBox("Shelf", wall);
+        Entity door = AddBox("Door", house);
+        game.Transforms.SetCarrier(door, CarrierReason.Code, true);
+        AddCoat(game, house);
+        AddCoat(game, shelf);
+        CoatTable coats = game.Graphics!.Coats;
+
+        coats.Find(wall, RenderLayers.World).Should().Be(house);
+        coats.Find(house, RenderLayers.World).Should().Be(house);
+        coats.Find(shelf, RenderLayers.World).Should().Be(shelf);
+        coats.Find(door, RenderLayers.World).Should().Be(Entity.None);
+        coats.Find(wall, RenderLayers.World + 1).Should().Be(Entity.None, "the coat lies on another layer");
+        coats.Remove(house);
+        coats.Find(wall, RenderLayers.World).Should().Be(Entity.None);
+    }
+
+    [Fact]
     public void ACoatOnWhatMovesGoesAlongWithIt()
     {
         Game game = _builder.Build();

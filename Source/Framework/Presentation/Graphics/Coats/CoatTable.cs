@@ -68,33 +68,49 @@ public sealed class CoatTable : RenderRowTable
         return _coat[RowOf(entity)];
     }
 
-    /// <summary>The row among a layer's coats of the one an entity's look wears: its own, or that of the nearest above it up to what takes it along; -1 for none.</summary>
+    /// <summary>The entity whose coat a look on a layer wears: its own, or the nearest above it up to what takes it along; none for none.</summary>
+    public Entity Find(Entity entity, int layer)
+    {
+        int row;
+        return Find(entity, layer, out row);
+    }
+
+    /// <summary>The row among a layer's coats of the one an entity's look wears (<see cref="Find(Entity, int)"/>); -1 for none.</summary>
     internal int FindRow(Entity entity, int layer)
     {
+        int row;
+        Find(entity, layer, out row);
+        return row;
+    }
+
+    private Entity Find(Entity entity, int layer, out int row)
+    {
+        row = -1;
         if (Count == 0)
         {
-            return -1;
+            return Entity.None;
         }
 
         Entity carrier = Transforms.GetCarrier(entity);
         Entity above = entity;
         while (!above.IsNone)
         {
-            int row = GetRow(above);
+            row = GetRow(above);
             if (row >= 0 && GetLayer(above) == layer)
             {
-                return row;
+                return above;
             }
 
+            row = -1;
             if (above == carrier)
             {
-                return -1;
+                break;
             }
 
             above = Transforms.GetParent(above);
         }
 
-        return -1;
+        return Entity.None;
     }
 
     /// <summary>Lets go of every coat's copy on the graphics card, before the card's own end.</summary>
