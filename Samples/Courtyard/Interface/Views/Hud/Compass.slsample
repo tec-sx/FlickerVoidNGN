@@ -1,0 +1,8 @@
+{
+  "Marks": [
+    { "X": 40, "IsShown": true, "Letter": "E" },
+    { "X": 360, "IsShown": true, "Letter": "S" },
+    { "X": 420, "IsShown": true, "IsPlace": true },
+    { "X": 180, "IsShown": true, "IsPlace": true, "IsTracked": true },
+  ],
+}

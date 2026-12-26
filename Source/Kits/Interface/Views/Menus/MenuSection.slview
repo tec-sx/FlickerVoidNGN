@@ -1,0 +1,10 @@
+<!-- A section: what it shows itself, or the part shown beside the column of its parts. -->
+<Grid class="menu-section" model="MenuNode">
+  <Box class="part">
+    <Show model="{Content}" />
+    <Pages class="parts" in="{Children}" shown="{Selected}" visible="{Children}"><Show model="{Content}" /></Pages>
+  </Box>
+  <Column class="rail" visible="{Children}">
+    <Each in="{Children}"><RailTab label="{Title}" checked="{IsSelected}" enabled="{IsEnabled}" press="{Choose}" /></Each>
+  </Column>
+</Grid>

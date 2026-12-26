@@ -1,0 +1,6 @@
+<!-- An amount: a thin track filled up to a slab. -->
+<Slider class="amount" value="{$value}" least="{$least}" most="{$most}" step="{$step}">
+  <Box class="track" part="track" />
+  <Box class="fill" part="fill" />
+  <Box class="thumb" part="thumb" />
+</Slider>

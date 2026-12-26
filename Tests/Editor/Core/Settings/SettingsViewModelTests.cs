@@ -12,7 +12,6 @@ using Straylight.Framework;
 
 namespace Straylight.Editor.Core.Tests.Settings;
 
-[Collection(GameCollection.Name)]
 public sealed class SettingsViewModelTests : IDisposable
 {
     private readonly SettingsViewModelTestsBuilder _builder = new SettingsViewModelTestsBuilder();

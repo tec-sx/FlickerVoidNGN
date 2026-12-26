@@ -1,0 +1,2 @@
+<!-- One of a few cells in a column, a map's storeys or a filter: its number and its name, the chosen one filled white. -->
+<Button class="segment"><Text class="number" text="{$number}" /><Text class="name" text="{$label}" /></Button>

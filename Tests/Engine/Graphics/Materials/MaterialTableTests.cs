@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Straylight.Engine.Graphics.Materials;
 using Straylight.Engine.Graphics.Resources;
 using Straylight.Engine.Graphics.Textures;
@@ -67,6 +68,29 @@ public sealed class MaterialTableTests : IDisposable
         known.Should().BeTrue();
         found.Should().Be(first.Handle);
         materials.Count.Should().Be(2);
+    }
+
+    [Fact]
+    public void AMaterialCanBeMadeOfAParentAndAPictureMadeHere()
+    {
+        _builder.Files.Add("Mine/Red.slmat", """{ "parent": "Engine/Rendering/Materials/Wood.slmat", "parameters": { "tint": [1, 0, 0] } }""");
+        GraphicsManager graphics = _builder.Build();
+        TextureDescription description = new TextureDescription(1, 1, PixelFormat.Rgba8UNorm, TextureUsage.ShaderRead);
+        GpuTexture picture = graphics.Device.CreateTexture(description, new byte[] { 1, 2, 3, 4 });
+        Texture texture = graphics.Textures.Add("Screens/1", picture);
+        MaterialFile file = new MaterialFile { Parent = "Mine/Red.slmat" };
+        file.Parameters.Add("texture", JsonElement.Parse("\"Screens/1\""));
+
+        Material made = graphics.Materials.Add("Screens/1.slmat", file);
+
+        ReadOnlySpan<uint> values = graphics.Materials.GetValues(made.Handle);
+        values.Slice(Offset(graphics.Materials, "tint"), 3).ToArray().Should().Equal(Bits(1), Bits(0), Bits(0));
+        values[Offset(graphics.Materials, "texture")].Should().Be(picture.BindlessIndex);
+        int count = graphics.Materials.Count;
+        made.Dispose();
+        texture.Dispose();
+        graphics.Materials.Count.Should().Be(count - 1);
+        graphics.Materials.Add("Screens/1.slmat", new MaterialFile()).Handle.Should().NotBe(made.Handle);
     }
 
     [Fact]

@@ -1,0 +1,4 @@
+.menu-section { columns: fit fill; rows: fill; }
+.part { column: 2; row: 1; }
+.parts { transition: 0.22s; }
+.rail { column: 1; row: 1; gap: 6; margin: 0 32 0 0; }

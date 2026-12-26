@@ -1,0 +1,2 @@
+<!-- What a card tells in a row: its name in small capitals, as wide as its room, and its value beside it. -->
+<Row class="fact" class.strong="{$strong}"><Text class="label" width="{$room}" text="{$label}" /><Text class="is" text="{$value}" /></Row>

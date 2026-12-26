@@ -1,19 +1,17 @@
 using System;
-using System.ComponentModel;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Input;
 
 namespace Straylight.Framework.UI.Menus;
 
 /// <summary>
-/// What a menu's page, section or part shows: a view model the kit's view draws (a data template for its type), filled from the game
-/// as it shows and kept up each frame while it does. One that throws is told and closed until it is shown again; the menu goes on.
+/// What a menu's page, section or part shows: a view model, shown by the view made for it, filled from the game as it shows and kept
+/// up each frame while it does. One that throws is told and closed until it is shown again; the menu goes on.
 /// </summary>
-public abstract class MenuContent : INotifyPropertyChanged
+public abstract class MenuContent : ViewModel
 {
     private Menu? _menu;
     private bool _shown;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>The menu showing it, or null while it is not shown.</summary>
     public Menu? Menu
@@ -67,12 +65,6 @@ public abstract class MenuContent : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Tells the bindings a property changed; keep the arguments in a static field so telling makes nothing.</summary>
-    protected void Notify(PropertyChangedEventArgs changed)
-    {
-        PropertyChanged?.Invoke(this, changed);
-    }
-
     internal void Open(Menu menu)
     {
         _menu = menu;
@@ -102,7 +94,7 @@ public abstract class MenuContent : INotifyPropertyChanged
         }
         catch (Exception exception)
         {
-            NoesisHost.Report("A menu's page threw as it was hidden", exception);
+            _menu!.Tell("A menu's page threw as it was hidden", exception);
         }
 
         _menu = null;
@@ -162,7 +154,7 @@ public abstract class MenuContent : INotifyPropertyChanged
 
     private void Fail(Exception exception)
     {
-        NoesisHost.Report("A menu's page threw, so it is closed until it is shown again", exception);
+        _menu!.Tell("A menu's page threw, so it is closed until it is shown again", exception);
         Close();
     }
 }

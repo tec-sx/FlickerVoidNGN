@@ -18,8 +18,6 @@ internal enum ReleaseKind : byte
     SamplerSlot,
     AccelerationStructureSlot,
     DlssFeature,
-    RenderPass,
-    Framebuffer,
     Semaphore,
 }
 

@@ -1,0 +1,5 @@
+.quiet { height: 40; min-width: 150; padding: 0 22; line: 1 $muted; transition: 0.12s;
+  Text { font-weight: 600; font-size: 15; letter-spacing: 110; align: center; wrap: false; }
+  &:focus { fill: $hover; line: $tint; }
+  &:disabled { line: $faint; Text { color: $faint; } }
+}

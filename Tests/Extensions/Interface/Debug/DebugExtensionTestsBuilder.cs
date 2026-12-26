@@ -17,6 +17,7 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
 
     private bool _graphics;
     private bool _shown;
+    private bool _views;
     private Game? _game;
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(64, 4096);
@@ -37,6 +38,26 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
     {
         _shown = true;
         return this;
+    }
+
+    /// <summary>With an interface, that shows this assembly's Sign by itself on a screen as large as the view.</summary>
+    public DebugExtensionTestsBuilder WithViews()
+    {
+        _views = true;
+        return WithGraphics();
+    }
+
+    public DebugWindow Window(string title)
+    {
+        foreach (DebugWindow window in Page.Windows)
+        {
+            if (window.Title == title)
+            {
+                return window;
+            }
+        }
+
+        throw new ArgumentException("There is no window '" + title + "'.");
     }
 
     public Game Build()
@@ -64,6 +85,13 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
             options.Engine.Graphics = graphics;
             options.Engine.Sound = new SoundOptions();
             options.MainView = new RenderViewDescription(96, 64, RenderLayers.World);
+            if (_views)
+            {
+                options.MainView = new RenderViewDescription(1600, 900, RenderLayers.World);
+                options.Interface = true;
+                files.Add("Input/Controls.slinput", """{ "actions": [], "contexts": [ { "id": "Input.Context.World", "actions": [] } ], "world": "Input.Context.World" }""");
+                options.InputMap = "Input/Controls.slinput";
+            }
         }
         else
         {
@@ -84,6 +112,12 @@ public sealed class DebugExtensionTestsBuilder : IDisposable
         if (_game.Graphics is not null)
         {
             _game.Graphics.MainView.Renderer.RayTracing = false;
+        }
+
+        if (_views)
+        {
+            _game.UI!.AddViews(typeof(DebugExtensionTestsBuilder).Assembly);
+            _game.UI.Preview.Open("Sign");
         }
 
         return _game;

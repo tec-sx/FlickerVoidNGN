@@ -102,11 +102,17 @@ Used in: `Source/Engine/Graphics/Content/Cmaa2.hlsl`, a port of `CMAA2.hlsl` for
 
 Licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), Copyright (c) 2018 Intel Corporation.
 
-## NoesisGUI
+## Slug
 
-https://www.noesisengine.com (v4.0.1, through the `Noesis.GUI` package), Copyright (c) Noesis Technologies S.L.
+https://github.com/EricLengyel/Slug, Copyright 2017 Eric Lengyel
 
-Used in: `Source/Framework/Interface/UI` (the Framework's interface: its views, layout, bindings and drawing through the Engine's opening for libraries with their own Vulkan code) and the programs built on it. A commercial licence; the Indie licence covers this project below its revenue threshold. Its name and key are read from the `NOESIS_LICENSE_NAME` and `NOESIS_LICENSE_KEY` environment variables; without them Noesis runs as an evaluation, which stops drawing ten minutes into a session.
+Used in: `Source/Framework/Interface/Painting/Content/Paint.hlsl` (how much of a pixel an outline covers, from its curves alone: the root code, the solver and the two rays' weights, adapted from the reference shaders) and `Source/Framework/Interface/Painting/Outlines/OutlineTable.cs` (the curves sorted into bands). The shaders are licensed under the [MIT License](https://opensource.org/licenses/MIT); the algorithm's patent was dedicated to the public domain in 2026.
+
+## StbImageSharp
+
+https://github.com/StbSharp/StbImageSharp (v2.30.16, through the `StbImageSharp` package), a port of Sean Barrett's `stb_image.h`
+
+Used in: `Source/Framework/Interface/UI` (the pictures among a game's views) and `Source/Tools/Builder` (the pictures of a game's content). Licensed under the [MIT License](https://opensource.org/licenses/MIT) or the Unlicense, as one likes.
 
 ## Dear ImGui and Hexa.NET.ImGui
 
@@ -120,13 +126,13 @@ Used in: `Source/Framework/Interface/UI` (the Framework's interface: its views, 
 
 Glitch Goblin by GGBotNet and Rajdhani by the Indian Type Foundry (Copyright (c) 2014), both under the SIL Open Font License 1.1; the licence texts are beside the fonts.
 
-Used in: `Source/Kits/Interface/Views/Fonts`; Rajdhani also in `Tests/Framework/Interface/UI/Assets/Fonts` (the interface tests' text) and `Samples/Courtyard/Interface/Fonts` (the courtyard's notes, marker and portrait).
+Used in: `Source/Kits/Interface/Views/Fonts`; Rajdhani also in `Tests/Framework/Interface/UI/Views/Fonts` (the interface tests' text).
 
 ## Lucide (line icons)
 
 https://lucide.dev (`lucide-static` 1.85.0)
 
-Used in: `Source/Kits/Interface/Views/Themes/Icons.xaml`, the `Line.*` geometries (their path data copied by `make_icons.py`, kept in the project's shared files under `game-ui-noesis/menus/mock`). Lucide is licensed under the ISC License; the icons it took from Feather (among those used here: check, the chevrons, lock, log-out, minus, plus, power, x, target, navigation, calendar, clock, compass, info, search, monitor, trash, zoom-in and zoom-out) are under the MIT License.
+Used in: `Source/Kits/Interface/Views/Icons/Line.slicons` (their path data copied by `make_icons.py`, kept in the project's shared files under `game-ui-noesis/menus/mock`). Lucide is licensed under the ISC License; the icons it took from Feather (among those used here: check, the chevrons, lock, log-out, minus, plus, power, x, target, navigation, calendar, clock, compass, info, search, monitor, trash, zoom-in and zoom-out) are under the MIT License.
 
 ```
 ISC License
@@ -174,7 +180,7 @@ SOFTWARE.
 
 https://game-icons.net, under the [Creative Commons Attribution 3.0 Unported licence](https://creativecommons.org/licenses/by/3.0/) (CC BY 3.0).
 
-Used in: `Source/Kits/Interface/Views/Themes/Icons.xaml`, the `Picture.*` geometries. Their path data was rewritten for XAML by `make_icons.py` (every command spelled out, numbers rounded to three places); the shapes are otherwise unchanged. The icons, by author (the game-icons.net names):
+Used in: `Source/Kits/Interface/Views/Icons/Picture.slicons`. Their path data was rewritten by `make_icons.py` (every command spelled out, numbers rounded to three places); the shapes are otherwise unchanged. The icons, by author (the game-icons.net names):
 
 - Lorc: awareness, footprint, radar-sweep, barefoot, hood, snatch, domino-mask, backstab, lips, beer-stein, poker-hand, crown, conversation, owl, rose, terror, fox-head, magnifying-glass, drama-masks, brain, raven, lantern-flame.
 - Delapouite: lockpicks, extra-vision, lock-picking, liar, cyber-eye, invisible, night-vision, coins, shaking-hands, megaphone, night-sleep, cigar, finger-print, spy, think, rat, billed-cap, wallet, wine-bottle.

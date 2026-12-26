@@ -1,47 +1,67 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
+using System.Reflection;
+using Microsoft.Extensions.Logging;
 using Straylight.Engine.Graphics;
+using Straylight.Engine.Graphics.Samplers;
 using Straylight.Engine.Graphics.Textures;
+using Straylight.Engine.Graphics.Windowing;
 using Straylight.Engine.Input;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Engine.Services.Logging;
+using Straylight.Engine.Services.Resources;
 using Straylight.Engine.Services.Time;
 using Straylight.Framework.Animation;
 using Straylight.Framework.Direction;
+using Straylight.Framework.Elements;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Graphics;
 using Straylight.Framework.Graphics.Lights;
 using Straylight.Framework.Input;
+using Straylight.Framework.Painting.Outlines;
 using Straylight.Framework.Scenes;
 using Straylight.Framework.Texts;
-using Straylight.Framework.UI.Controls;
 using Straylight.Framework.UI.Drawing;
-using Straylight.Framework.UI.Hud;
-using Straylight.Framework.UI.Layers;
 using Straylight.Framework.UI.Markers;
 using Straylight.Framework.UI.Menus;
+using Straylight.Framework.UI.Notes;
+using Straylight.Framework.UI.Preview;
+using Straylight.Framework.UI.Screens;
 using Straylight.Framework.UI.Stages;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI;
 
 /// <summary>
-/// The interface's machinery, on NoesisGUI: views and their theme, the layers they are drawn in, laid out for <see cref="LayoutSize"/>
-/// and scaled to the screen. It names nothing a player meets; kits put the interface together from it. It reads the devices before
-/// the actions are (the pointer over a view keeps the mouse's buttons from the game, a text box in focus the keys) and updates its
-/// views late in the frame, after the camera moved. Pattern: Facade.
+/// The interface's machinery: the game's views and styles, the screen they show on, laid out for <see cref="LayoutSize"/> and scaled to
+/// the window, and what a kit puts an interface together from: menus, notes, markers and stages. It names nothing a player meets. It
+/// reads the mouse before the actions are, as the pointer over a view keeps the buttons from the game, and updates the views late in
+/// the frame, after the camera moved. Pattern: Facade.
 /// </summary>
 public sealed class UIManager : IDisposable
 {
     /// <summary>The player's interface size, a factor on the scale that fits the layout to the screen.</summary>
     public const string SizeVariable = "ui.Size";
 
+    private const float LeastSize = 0.25f;
+    private const float MostSize = 4;
+
+    /// <summary>The views' files, styles, icons and fonts, and what is wrong with them.</summary>
     public readonly ViewLibrary Views;
-    public readonly LayerStack Layers;
-    public readonly HudLayer Hud;
+
+    /// <summary>The views on the player's screen: a game shows its models here, in the order of <see cref="ViewOrders"/>.</summary>
+    public readonly ViewScreen Screen;
+
+    public readonly NoteQueue Notes;
     public readonly WorldMarkers Markers;
     public readonly MenuStack Menus;
+
+    /// <summary>The views on surfaces in the world.</summary>
+    public readonly WorldScreens Screens;
     public readonly StageList Stages;
+
+    /// <summary>The views shown one at a time without the game, in place of <see cref="Screen"/> while it is on.</summary>
+    public readonly ViewPreview Preview;
 
     /// <summary>The size the views are laid out for: the screen shows it scaled by the smaller of its width and height over it.</summary>
     public Vector2 LayoutSize = new Vector2(1920, 1080);
@@ -51,15 +71,23 @@ public sealed class UIManager : IDisposable
 
     private readonly ActionManager _actions;
     private readonly InputManager _input;
+    private readonly TextManager _texts;
     private readonly ConfigVariable _size;
-    private readonly UIScreen _screen;
+    private readonly LogCategory _log;
+    private readonly AssemblyViews _files;
+    private readonly List<string> _saved = new List<string>();
+    private readonly PictureTable? _pictures;
     private readonly RenderManager? _render;
     private readonly UIPass? _pass;
-    private readonly LogCategory _log;
-    private readonly TextManager _texts;
+    private readonly FieldKeys _fieldKeys;
+    private ViewScreen _shown;
+    private Vector2 _point;
     private string _culture;
-    private bool _toldOver;
-    private bool _toldCaptures;
+    private bool _hasLongTexts;
+    private int _problemVersion;
+    private int _problemsTold;
+    private bool _isToldOver;
+    private bool _isKeyboardTaken;
     private bool _disposed;
 
     /// <summary>
@@ -79,155 +107,217 @@ public sealed class UIManager : IDisposable
         LightingManager lighting,
         DirectionManager? direction,
         TextManager texts,
+        ResourceManager resources,
         ConfigurationManager configuration,
         LogCategory log)
     {
         _actions = actions;
         _input = input;
+        _texts = texts;
+        _culture = texts.Culture;
         _log = log;
-        NoesisHost.Start(log);
-        if (graphics is not null)
-        {
-            NoesisHost.Window = graphics.Window;
-        }
-
         ConfigVariable? size = configuration.FindVariable(SizeVariable);
         if (size is null)
         {
-            size = ConfigVariable.CreateNumber(SizeVariable, "The interface's size: 1 fits its layout to the screen", 1);
+            size = ConfigVariable.CreateNumber(SizeVariable, "The interface's size: 1 fits its layout to the screen", 1, LeastSize, MostSize);
             configuration.Add(size);
         }
 
         _size = size;
-        _texts = texts;
-        _culture = texts.Culture;
-        WordsConverter.Texts = texts;
-        Views = new ViewLibrary();
-        _screen = new UIScreen(actions.Pointer.ScreenWidth, actions.Pointer.ScreenHeight);
-        Layers = new LayerStack(_screen.Root);
-        Hud = new HudLayer(Layers, texts);
-        Markers = new WorldMarkers(Layers, actions.Pointer, transforms);
-        Menus = new MenuStack(Layers, actions, texts, _screen);
-        Stages = new StageList(entities, scenes, kinds, transforms, animation, lighting, render, direction, log);
-        UpdateScale();
+        Window? window = null;
+        if (graphics is not null)
+        {
+            window = graphics.Window;
+        }
+
+        _fieldKeys = new FieldKeys(input, window);
+        _files = new AssemblyViews();
+        GpuSampler? sampler = null;
         if (render is not null && graphics is not null)
         {
             _render = render;
-            _pass = new UIPass(graphics.Device, graphics.Shaders, render.MainView.Renderer.ColorFormat, _screen, Stages);
+            _pictures = new PictureTable(graphics.Device, _files);
+            sampler = _pictures.Clamped;
+        }
+
+        OutlineTable outlines = new OutlineTable();
+        Views = new ViewLibrary(_files, outlines, _pictures, texts);
+        Screen = new ViewScreen(Views);
+        _shown = Screen;
+        Preview = new ViewPreview(Views, _files);
+        Notes = new NoteQueue();
+        Markers = new WorldMarkers(Screen, actions.Pointer, transforms);
+        Menus = new MenuStack(Screen, Views.Problems, actions);
+        Stages = new StageList(entities, scenes, kinds, transforms, animation, lighting, render, sampler, direction, log);
+        Screens = new WorldScreens(Views, entities, transforms, actions.Pointer, render, graphics);
+        kinds.Register(new ScreenKind(Screens));
+        if (render is not null && graphics is not null)
+        {
+            _pass = new UIPass(graphics, resources, render.MainView.Renderer.ColorFormat, Screen, outlines, Stages, Screens);
             render.AddOverlay(_pass);
         }
+
+        Resize();
     }
 
     /// <summary>For a game without an interface: its kinds are read and kept by nothing, quietly, so the same scenes load with and without it.</summary>
     public static void LeaveOut(ComponentKinds kinds)
     {
         kinds.LeaveOut(TurntableKind.Key);
+        kinds.LeaveOut(ScreenKind.Key);
     }
 
-    /// <summary>Pixels a unit of the layout: the screen against the layout size, times the player's size.</summary>
-    public float Scale
-    {
-        get
-        {
-            return _screen.Scale;
-        }
-    }
-
-    /// <summary>The screen's width in pixels, the pointer's.</summary>
-    public int Width
-    {
-        get
-        {
-            return _screen.Width;
-        }
-    }
-
-    public int Height
-    {
-        get
-        {
-            return _screen.Height;
-        }
-    }
-
-    /// <summary>Whether the pointer was over a view that takes hits when the devices were last read.</summary>
+    /// <summary>Whether the pointer was over a view, or holds something of one, when the devices were last read.</summary>
     public bool IsPointerOver
     {
         get
         {
-            return _screen.IsPointerOver;
+            return _isToldOver;
         }
     }
 
-    /// <summary>Whether a text box has the keyboard focus, so the keys go to it and drive no action.</summary>
-    public bool CapturesKeyboard
+    /// <summary>The views the player sees and the mouse is for: those of <see cref="Screen"/>, or the one tried.</summary>
+    public ViewScreen Shown
     {
         get
         {
-            return _screen.CapturesKeyboard;
+            if (Preview.IsOn)
+            {
+                return Preview.Screen;
+            }
+
+            return Screen;
         }
     }
 
     /// <summary>
-    /// Hands the frame's mouse to the views, and the keys to a text box in focus, before the actions are read: the pointer over a
-    /// view keeps the mouse's buttons and wheel from the game, and a text box in focus the keys.
+    /// Adds the views, styles, icons and fonts that ship inside an assembly. The one added last is asked first, so a game's file stands
+    /// in for a kit's of the same path. In a development build they are read from the folder it was built from, and again as they are
+    /// saved.
+    /// </summary>
+    public void AddViews(Assembly assembly)
+    {
+        _files.Add(assembly);
+        _saved.Clear();
+        Views.Reload(_saved);
+    }
+
+    /// <summary>
+    /// Where one of the views' files is written on the disk of a development build, or null; <c>Pages/Items.slstyle</c> is how a view
+    /// and what is wrong with it name one.
+    /// </summary>
+    public string? FindSource(string path)
+    {
+        return _files.FindSource(path);
+    }
+
+    /// <summary>
+    /// Hands the frame's mouse to the views before the actions are read: over a view it keeps its buttons and wheel from the game. A view
+    /// tried in the game's place gets the arrow keys and Enter too, and the game none of either.
     /// </summary>
     public void ReadDevices()
     {
-        Pointer pointer = _actions.Pointer;
-        _screen.Resize(pointer.ScreenWidth, pointer.ScreenHeight);
-        UpdateScale();
-        _screen.ReadDevices(_input);
-
-        pointer.InterfaceShape = NoesisHost.Cursor;
-
-        // Told as they change, so another interface over the game (a debug page) can tell the actions its own.
-        bool over = _screen.IsPointerOver;
-        if (over != _toldOver)
+        Resize();
+        ViewScreen shown = Shown;
+        if (shown != _shown)
         {
-            pointer.TellOver(over);
-            _toldOver = over;
+            _shown.LeavePointer();
+            _shown.StopWriting(true);
+            Screens.LeavePointer();
+            _shown = shown;
         }
 
-        bool captures = _screen.CapturesKeyboard;
-        if (captures != _toldCaptures)
+        int others = _actions.Pointer.Overs;
+        if (_isToldOver)
         {
-            _actions.CaptureKeyboard(captures);
-            _toldCaptures = captures;
+            others--;
+        }
+
+        bool isOver = Preview.IsOn;
+        if (others > 0 && !_shown.IsPointerHeld)
+        {
+            // Over a page that lies over the views, such as the debug page.
+            _shown.LeavePointer();
+            Screens.LeavePointer();
+            _point = _input.MousePosition;
+            if (_input.WasPressed(MouseButton.Left))
+            {
+                _shown.StopWriting(true);
+                Screens.StopWriting(null);
+            }
+        }
+        else
+        {
+            ReadEvents();
+            isOver |= _shown.IsPointerOver || Screens.IsPointerOver;
+        }
+
+        // The key that ends the writing is the field's too, so it is no action's until it was let go.
+        bool takesKeyboard = Preview.IsOn || FindWritten() != null;
+        ReadKeys();
+        takesKeyboard |= FindWritten() != null;
+        if (takesKeyboard != _isKeyboardTaken)
+        {
+            _actions.CaptureKeyboard(takesKeyboard);
+            _isKeyboardTaken = takesKeyboard;
+        }
+
+        // Told as it changes, so another interface over the game can tell the actions its own.
+        if (isOver != _isToldOver)
+        {
+            _actions.Pointer.TellOver(isOver);
+            _isToldOver = isOver;
         }
     }
 
     /// <summary>
-    /// Remakes the views whose files were saved, lets the views read their texts again after the language changed, lets the top menu read its actions, lets the notes' time go by, places the markers
-    /// where the camera sees their things this frame, then moves the views' time on: bindings, layout, animations; last the stages
-    /// are shown or hidden where their stage views now stand. The seconds are real ones: menus, notes and stages run on while the
-    /// game is paused.
+    /// Reads the files saved again, has the views say everything again after the language changed, lets the top menu read its actions and
+    /// the notes' time go by, places the markers where the camera sees their things this frame, wakes or stills the stages, then brings
+    /// the views up to date. The seconds are real ones: menus, notes and stages run on while the game is paused.
     /// </summary>
     public void Update(float seconds)
     {
         long start = TimeManager.GetTimestamp();
-        Statistics.Reloaded = ViewSources.ReloadSaved();
-        Layers.RemoveDisposed();
-        if (!ReferenceEquals(_texts.Culture, _culture))
+        _saved.Clear();
+        _files.CollectSaved(_saved);
+        if (_saved.Count > 0)
         {
-            _culture = _texts.Culture;
-            Views.Rebind();
-            Menus.FocusAgain();
+            Views.Reload(_saved);
+            Preview.Reload(_saved);
         }
 
-        UpdateScale();
-        float scale = _screen.Scale;
+        if (!ReferenceEquals(_texts.Culture, _culture) || Views.HasLongTexts != _hasLongTexts)
+        {
+            _culture = _texts.Culture;
+            _hasLongTexts = Views.HasLongTexts;
+            Screen.Refresh();
+            Preview.Screen.Refresh();
+            Screens.Refresh();
+        }
+
+        Resize();
         Menus.Update(seconds);
-        Hud.Update(seconds);
-        Markers.Update(scale, new Vector2(_screen.Width / scale, _screen.Height / scale));
-        _screen.Update(seconds);
-        Menus.AfterLayout();
+        Notes.Update(seconds);
+        Markers.Update();
         Stages.Update(seconds);
-        Statistics.Layers = Layers.Count;
+        Screen.Update(seconds);
+        if (Preview.IsOn)
+        {
+            Preview.Screen.Update(seconds);
+        }
+
+        Screens.Update(seconds);
+        TellProblems();
+        Statistics.Reloaded = _saved.Count;
+        Statistics.Views = Shown.Views.Count;
         Statistics.Markers = Markers.Count;
         Statistics.MarkersMoved = Markers.Moved;
         Statistics.Stages = Stages.Count;
         Statistics.StagesShown = Stages.Shown;
+        Statistics.Screens = Screens.Count;
+        Statistics.ScreensUpdated = Screens.Updated;
+        Statistics.ScreensDrawn = Screens.Drawn;
+        Statistics.Problems = Views.Problems.Messages.Count;
         if (_pass is not null)
         {
             Statistics.Redrawn = _pass.Redrawn;
@@ -235,24 +325,14 @@ public sealed class UIManager : IDisposable
             Statistics.DrawMilliseconds = _pass.DrawMilliseconds;
         }
 
-        Statistics.Errors = NoesisHost.Errors;
-
         Statistics.UpdateMilliseconds = TimeManager.GetMilliseconds(start, TimeManager.GetTimestamp());
     }
 
-    /// <summary>Takes off the markers of the things destroyed.</summary>
+    /// <summary>Takes off the markers and the screens of the things destroyed.</summary>
     public void RemoveDestroyed(ReadOnlySpan<Entity> destroyed)
     {
         Markers.RemoveDestroyed(destroyed);
-    }
-
-    /// <summary>Whether a layer that is not hidden lies over the screen: with none, nothing is drawn.</summary>
-    internal bool HasVisibleLayers
-    {
-        get
-        {
-            return _screen.HasVisibleLayers;
-        }
+        Screens.RemoveDestroyed(destroyed);
     }
 
     /// <summary>Whether the views are drawn: there is a main view to lay them over.</summary>
@@ -261,15 +341,6 @@ public sealed class UIManager : IDisposable
         get
         {
             return _pass is not null;
-        }
-    }
-
-    /// <summary>Whether the pipelines that draw the interface are made.</summary>
-    internal bool IsWarm
-    {
-        get
-        {
-            return _pass is not null && _pass.IsWarm;
         }
     }
 
@@ -287,20 +358,6 @@ public sealed class UIManager : IDisposable
         }
     }
 
-    /// <summary>Whether a view that takes hits is at the pixel, from the screen's top left.</summary>
-    public bool IsOverView(Vector2 pixel)
-    {
-        return _screen.IsOverControl((int)pixel.X, (int)pixel.Y);
-    }
-
-    /// <summary>The innermost element hit at the pixel, or null.</summary>
-    internal object? FindTopElement(Vector2 pixel)
-    {
-        Noesis.Point point = new Noesis.Point(pixel.X / _screen.Scale, pixel.Y / _screen.Scale);
-        Noesis.HitTestResult hit = Noesis.VisualTreeHelper.HitTest(_screen.Root, point);
-        return hit.VisualHit;
-    }
-
     public void Dispose()
     {
         if (_disposed)
@@ -315,22 +372,187 @@ public sealed class UIManager : IDisposable
             _pass.Dispose();
         }
 
+        Screens.Dispose();
         Stages.Dispose();
-        Menus.Dispose();
-        Hud.Dispose();
-        _screen.Dispose();
-        Views.RemoveSources();
-        WordsConverter.Texts = null;
-    }
-
-    private void UpdateScale()
-    {
-        float fit = 1;
-        if (LayoutSize.X > 0 && LayoutSize.Y > 0)
+        if (_pictures is not null)
         {
-            fit = MathF.Min(_screen.Width / LayoutSize.X, _screen.Height / LayoutSize.Y);
+            _pictures.Dispose();
         }
 
-        _screen.SetScale(fit * _size.Number);
+        _files.Dispose();
+    }
+
+    // The views with a field the player writes in: those on the player's screen before one in the world.
+    private ViewScreen? FindWritten()
+    {
+        if (_shown.IsWriting)
+        {
+            return _shown;
+        }
+
+        return Screens.FindWritten();
+    }
+
+    // A field written in gets the keys, and a view tried in the game's place those that move the focus.
+    private void ReadKeys()
+    {
+        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
+        {
+            ViewScreen? written = FindWritten();
+            if (written != null)
+            {
+                _fieldKeys.Read(written, events[i]);
+            }
+            else if (Preview.IsOn && events[i].Type == InputEventType.KeyDown)
+            {
+                Preview.Press((Key)events[i].Code);
+            }
+        }
+    }
+
+    private void ReadEvents()
+    {
+        Vector2 point = _point;
+        ReadOnlySpan<InputEvent> events = _input.FrameEvents;
+        for (int i = 0; i < events.Length; i++)
+        {
+            Read(events[i], ref point);
+        }
+
+        _point = _input.MousePosition;
+        MovePointer(_point);
+    }
+
+    // The views are told where the mouse is only as something happens there: a fast one moves many times a frame.
+    private void Read(in InputEvent item, ref Vector2 point)
+    {
+        switch (item.Type)
+        {
+            case InputEventType.MouseMoved:
+                point = new Vector2(item.X, item.Y);
+                break;
+            case InputEventType.ButtonDown:
+                if ((MouseButton)item.Code == MouseButton.Left)
+                {
+                    MovePointer(point);
+                    _shown.PressPointer();
+                    Screens.PressPointer();
+                }
+
+                break;
+            case InputEventType.ButtonUp:
+                if ((MouseButton)item.Code == MouseButton.Left)
+                {
+                    MovePointer(point);
+                    _shown.ReleasePointer();
+                    Screens.ReleasePointer();
+                }
+
+                break;
+            case InputEventType.Scrolled:
+                MovePointer(point);
+                _shown.TurnWheel(item.X);
+                Screens.TurnWheel(item.X);
+                break;
+            case InputEventType.FocusLost:
+                // What was held is let go away from everything, so nothing is pressed by it.
+                _shown.LeavePointer();
+                Screens.LeavePointer();
+                break;
+        }
+    }
+
+    // What lies over the picture comes before what stands in it.
+    private void MovePointer(Vector2 point)
+    {
+        if (Preview.IsOn)
+        {
+            Preview.Screen.MovePointer(point - Preview.Corner);
+            return;
+        }
+
+        Screen.MovePointer(point);
+        Screens.MovePointer(point, Screen.IsPointerOver);
+    }
+
+    private void Resize()
+    {
+        int width = _actions.Pointer.ScreenWidth;
+        int height = _actions.Pointer.ScreenHeight;
+        float scale = 1;
+        if (LayoutSize.X > 0 && LayoutSize.Y > 0)
+        {
+            scale = MathF.Min(width / LayoutSize.X, height / LayoutSize.Y);
+        }
+
+        scale *= _size.Number;
+        Vector2 size = new Vector2(width, height) / scale;
+        Screen.Resize(size, scale);
+        if (_pass is not null)
+        {
+            _pass.Screen = Shown;
+            _pass.X = 0;
+            _pass.Y = 0;
+            _pass.Width = width;
+            _pass.Height = height;
+            _pass.Backdrop = Vector4.Zero;
+        }
+
+        if (!Preview.IsOn)
+        {
+            return;
+        }
+
+        Preview.Fit(width, height, LayoutSize);
+        if (_pass is not null)
+        {
+            _pass.X = (int)Preview.Corner.X;
+            _pass.Y = (int)Preview.Corner.Y;
+            _pass.Width = (int)Preview.Area.X;
+            _pass.Height = (int)Preview.Area.Y;
+            if (Preview.HasBackdrop)
+            {
+                _pass.Backdrop = Preview.Backdrop;
+            }
+        }
+    }
+
+    /// <summary>Shows each view once by itself, with its sample, and tells what is wrong with them; how many there are.</summary>
+    public int CheckViews()
+    {
+        Preview.FindViews();
+        for (int i = 0; i < Preview.Views.Count; i++)
+        {
+            Preview.Show(Preview.Views[i]);
+        }
+
+        int count = Preview.Views.Count;
+        Preview.Close();
+        TellProblems();
+        return count;
+    }
+
+    // Each problem once; they are told again after files were read again, as what is still wrong with them then is.
+    private void TellProblems()
+    {
+        ViewProblems problems = Views.Problems;
+        if (problems.Version == _problemVersion)
+        {
+            return;
+        }
+
+        _problemVersion = problems.Version;
+        if (_saved.Count > 0 || problems.Messages.Count < _problemsTold)
+        {
+            _problemsTold = 0;
+        }
+
+        for (int i = _problemsTold; i < problems.Messages.Count; i++)
+        {
+            _log.Write(LogLevel.Error, problems.Messages[i]);
+        }
+
+        _problemsTold = problems.Messages.Count;
     }
 }

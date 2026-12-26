@@ -1,0 +1,7 @@
+{
+  "Children": [
+    { "Content": "Pages/Items", "Children": [], "IsSelected": true, "IsEnabled": true, "Title": "ITEMS", "Number": "01" },
+    { "Content": "Pages/Sheet", "Children": [], "IsEnabled": true, "Title": "SHEET", "Number": "02" },
+  ],
+  "Selected": "Children[0]",
+}

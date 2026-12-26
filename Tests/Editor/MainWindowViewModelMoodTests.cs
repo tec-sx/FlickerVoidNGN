@@ -8,7 +8,6 @@ using Straylight.Editor.Documents;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelMoodTests : IDisposable
 {
     private readonly MainWindowViewModelTestsBuilder _builder = new MainWindowViewModelTestsBuilder();

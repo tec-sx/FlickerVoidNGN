@@ -27,9 +27,10 @@ public static class LayerTint
         return FindKey(key);
     }
 
+    /// <summary>A theme colour by its key; grey for none, and off the editor's own thread, as in a test without a window.</summary>
     public static Color FindKey(string? key)
     {
-        if (key is not null && Application.Current is { } app && app.TryGetResource(key, app.ActualThemeVariant, out object? found) && found is Color color)
+        if (key is not null && Application.Current is { } app && app.CheckAccess() && app.TryGetResource(key, app.ActualThemeVariant, out object? found) && found is Color color)
         {
             return color;
         }

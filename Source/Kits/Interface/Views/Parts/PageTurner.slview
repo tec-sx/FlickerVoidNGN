@@ -1,0 +1,6 @@
+<!-- A long list's pages: the one shown, of how many, between two arrows; nothing while there is only one. -->
+<Row class="turner" model="Pager" visible="{HasPages}">
+  <Arrow class="turn" icon="Line.Left" focusable="true" press="{Previous}" />
+  <Text class="strong" text="{PageNumber} / {PageCount}" />
+  <Arrow class="turn" icon="Line.Right" focusable="true" press="{Next}" />
+</Row>

@@ -1,5 +1,5 @@
 using System;
-using System.ComponentModel;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
@@ -7,10 +7,8 @@ using Straylight.Framework.Texts;
 namespace Straylight.Kits.Interface.Menus;
 
 /// <summary>A key hint: the key caps of its actions, as the player's bindings and device name them now (<see cref="InterfaceKit.AddHint"/>), and what they do.</summary>
-public sealed class KeyHint : Model
+public sealed partial class KeyHint : ViewModel
 {
-    private static readonly PropertyChangedEventArgs KeysChanged = new PropertyChangedEventArgs(nameof(Keys));
-
     private readonly Tag[] _actions;
     private string[] _keys = Array.Empty<string>();
 
@@ -46,7 +44,6 @@ public sealed class KeyHint : Model
         }
 
         Array.Resize(ref keys, bound);
-        _keys = keys;
-        Notify(KeysChanged);
+        Set(ref _keys, keys);
     }
 }

@@ -1,8 +1,9 @@
 using System;
 using Microsoft.Extensions.Logging;
+using Straylight.Engine.Graphics.Buffers;
 using Straylight.Engine.Graphics.Commands;
 using Straylight.Engine.Graphics.Rendering;
-using Straylight.Engine.Graphics.Rendering.Debug;
+using Straylight.Engine.Graphics.Samplers;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Framework.Animation;
@@ -13,23 +14,25 @@ using Straylight.Framework.Graphics;
 using Straylight.Framework.Graphics.Lights;
 using Straylight.Framework.Graphics.Views;
 using Straylight.Framework.Scenes;
-using Straylight.Framework.UI.Controls;
 
 namespace Straylight.Framework.UI.Stages;
 
 /// <summary>
-/// The interface's stages (<see cref="Stage"/>): made from scene files on layers of their own, shown by the stage views that hold
-/// them, each drawn by a view of its own at its stage view's size and laid over the interface at its place. Once a frame after the
-/// layout it sees where each stage view stands: a stage newly shown wakes its entities and draws from the next frame, when its actors
-/// were posed once; a stage hidden holds them still and draws nothing; a shown one turns its turntables by the real seconds.
+/// The interface's stages (<see cref="Stage"/>): made from scene files on layers of their own, shown by the views that hold them, each
+/// drawn by a view of its own as large as it is seen. Once a frame it looks which are on the screen: a stage newly shown wakes its
+/// entities and is drawn from the next frame, when its actors were posed once; a stage hidden holds them still and draws nothing; a
+/// shown one turns its turntables by the real seconds.
 /// </summary>
 public sealed class StageList
 {
-    /// <summary>Frames a stage view keeps its new size before the stage's picture is made at it; until then the old one is stretched.</summary>
+    /// <summary>Frames a stage keeps a new size before its picture is made at it; until then the old one is stretched.</summary>
     internal const int SettleFrames = 4;
 
     /// <summary>The turntables of every scene, which only a stage turns.</summary>
     public readonly ComponentTable<Turntable> Turntables = new ComponentTable<Turntable>();
+
+    /// <summary>Samples the stages' pictures; null without drawing.</summary>
+    internal readonly GpuSampler? Sampler;
 
     private readonly EntityManager _entities;
     private readonly SceneManager _scenes;
@@ -51,6 +54,7 @@ public sealed class StageList
         AnimationManager animation,
         LightingManager lighting,
         RenderManager? render,
+        GpuSampler? sampler,
         DirectionManager? direction,
         LogCategory log)
     {
@@ -60,6 +64,7 @@ public sealed class StageList
         _animation = animation;
         _lighting = lighting;
         _render = render;
+        Sampler = sampler;
         _direction = direction;
         _log = log;
         kinds.Register(new TurntableKind(Turntables));
@@ -86,7 +91,7 @@ public sealed class StageList
         }
     }
 
-    /// <summary>The stages shown at the last layout.</summary>
+    /// <summary>The stages on the screen.</summary>
     public int Shown
     {
         get
@@ -97,7 +102,7 @@ public sealed class StageList
 
     /// <summary>
     /// A stage of the scene file, loaded apart from the game's, its looks, batches, lights and volumes moved to the description's layer and
-    /// its actors set to play by real seconds; held still until a stage view shows it. With drawing, its scene needs a camera. A layer
+    /// its actors set to play by real seconds; held still until a view shows it. With drawing, its scene needs a camera. A layer
     /// out of range throws <see cref="ArgumentOutOfRangeException"/>, the world's or another stage's <see cref="ArgumentException"/>.
     /// </summary>
     public Stage Create(string path, in StageDescription description)
@@ -196,23 +201,20 @@ public sealed class StageList
         _count--;
         _stages[_count] = null!;
         DestroyView(stage);
-        stage.Destroyed = true;
-        stage.SetShown(false);
-        stage.Viewer = null;
+        stage.IsAwake = false;
         _scenes.Unload(stage.Scene);
     }
 
-    /// <summary>After the layout, by real seconds: each stage shown or hidden by where its stage view stands, and the shown ones turned and directed.</summary>
+    /// <summary>By real seconds: each stage woken or stilled by whether a view shows it, and the shown ones turned and directed.</summary>
     internal void Update(float seconds)
     {
         _shown = 0;
         for (int i = 0; i < _count; i++)
         {
             Stage stage = _stages[i];
-            bool seen = Measure(stage);
-            if (!seen)
+            if (!stage.IsAsked)
             {
-                if (stage.IsShown)
+                if (stage.IsAwake)
                 {
                     Hide(stage);
                 }
@@ -221,10 +223,10 @@ public sealed class StageList
             }
 
             _shown++;
-            if (!stage.IsShown)
+            if (!stage.IsAwake)
             {
                 Wake(stage);
-                stage.SetShown(true);
+                stage.IsAwake = true;
                 stage.Ready = false;
             }
             else
@@ -242,16 +244,15 @@ public sealed class StageList
         }
     }
 
-    /// <summary>Lays the picture of every stage drawn this frame over the target at its place.</summary>
-    internal void Draw(CommandList commands, GpuTexture target, TextureOverlay overlay)
+    /// <summary>Has the pictures of the stages drawn this frame ready for the interface to read.</summary>
+    internal void Prepare(CommandList commands)
     {
         for (int i = 0; i < _count; i++)
         {
-            Stage stage = _stages[i];
-            RenderView? view = stage.DrawnBy;
+            RenderView? view = _stages[i].DrawnBy;
             if (view is not null && view.Enabled)
             {
-                overlay.Draw(commands, target, view.Target!, stage.X, stage.Y, stage.Width, stage.Height);
+                commands.Barrier(view.Target!, ResourceState.ShaderRead);
             }
         }
     }
@@ -277,30 +278,6 @@ public sealed class StageList
         _transforms.SetLocal(entity, in local);
     }
 
-    /// <summary>Whether the stage's view is on screen with an area, which it is given in pixels.</summary>
-    private static bool Measure(Stage stage)
-    {
-        StageView? viewer = stage.Viewer;
-        if (viewer is null || viewer.View is null || !viewer.IsVisible)
-        {
-            return false;
-        }
-
-        Noesis.Point corner = viewer.PointToScreen(new Noesis.Point(0, 0));
-        Noesis.Point far = viewer.PointToScreen(new Noesis.Point(viewer.ActualWidth, viewer.ActualHeight));
-        int x = (int)MathF.Round(corner.X);
-        int y = (int)MathF.Round(corner.Y);
-        int width = (int)MathF.Round(far.X) - x;
-        int height = (int)MathF.Round(far.Y) - y;
-        if (width <= 0 || height <= 0)
-        {
-            return false;
-        }
-
-        stage.Place(x, y, width, height);
-        return true;
-    }
-
     /// <summary>Its entities wake, but for those the game held still.</summary>
     private void Wake(Stage stage)
     {
@@ -320,7 +297,7 @@ public sealed class StageList
     /// <summary>Its entities are held still, those the game held still remembered, and its view draws no more.</summary>
     private void Hide(Stage stage)
     {
-        stage.SetShown(false);
+        stage.IsAwake = false;
         stage.Ready = false;
         stage.HeldStill.Clear();
         ReadOnlySpan<Entity> entities = stage.Scene.Entities;
@@ -341,7 +318,7 @@ public sealed class StageList
         }
     }
 
-    /// <summary>Gives the stage's view its camera's pose of this frame, made again first once its stage view stood at another size for some frames, and the main view's settings.</summary>
+    /// <summary>Gives the stage's view its camera's pose of this frame, made again first once it was asked for at another size for some frames, and the main view's settings.</summary>
     private void Direct(Stage stage)
     {
         if (_render is null)

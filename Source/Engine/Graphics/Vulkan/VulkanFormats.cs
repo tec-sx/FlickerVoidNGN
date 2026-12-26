@@ -40,10 +40,6 @@ internal static class VulkanFormats
                 return Format.D32Sfloat;
             case PixelFormat.R32Float:
                 return Format.R32Sfloat;
-            case PixelFormat.Depth24UNormStencil8:
-                return Format.D24UnormS8Uint;
-            case PixelFormat.Depth32FloatStencil8:
-                return Format.D32SfloatS8Uint;
             case PixelFormat.R16Float:
                 return Format.R16Sfloat;
             case PixelFormat.Depth16UNorm:
@@ -65,11 +61,6 @@ internal static class VulkanFormats
 
     public static ImageAspectFlags GetAspect(this PixelFormat format)
     {
-        if (format.HasStencil())
-        {
-            return ImageAspectFlags.DepthBit | ImageAspectFlags.StencilBit;
-        }
-
         if (format.IsDepth())
         {
             return ImageAspectFlags.DepthBit;

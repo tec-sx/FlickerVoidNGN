@@ -1,0 +1,2 @@
+<!-- A small tag: a save's kind, an effect, a status. -->
+<Box class="chip"><Text text="{$label}" /></Box>

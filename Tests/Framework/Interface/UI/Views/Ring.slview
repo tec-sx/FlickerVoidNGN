@@ -1,0 +1,4 @@
+<!-- A button of 300 by 150 in the top left corner. -->
+<Box model="RingModel">
+  <Button press="{Ring}" size="300 150" align="left top" fill="#FFFFFF"/>
+</Box>

@@ -1,0 +1,2 @@
+<!-- A key hint that does not ask to be read: the key to the hub. -->
+<KeyHint class="quiet" model="KeyHint" />

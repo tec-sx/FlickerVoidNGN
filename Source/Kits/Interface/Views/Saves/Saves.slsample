@@ -1,0 +1,13 @@
+{
+  "Chosen": "Cards[0]",
+  "Cards": [
+    { "IsChosen": true, "IsShown": true, "Chip": "SLOT 02", "When": "TODAY, 02:24", "Title": "INN", "Played": "2 h 10 min" },
+    { "IsShown": true, "Chip": "SLOT 01", "When": "YESTERDAY, 21:40", "Title": "INN", "Played": "0 min" },
+    {},
+  ],
+  "Note": "",
+  "Pager": "Parts/PageTurner",
+  "CanDelete": true,
+  "CanTake": true,
+  "ActionLabel": "LOAD",
+}

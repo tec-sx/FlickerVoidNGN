@@ -1,11 +1,10 @@
 using System;
-using System.ComponentModel;
 using System.Globalization;
 using System.Numerics;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
-using Straylight.Framework.UI;
 
 namespace Straylight.Kits.Interface.Settings;
 
@@ -13,10 +12,8 @@ namespace Straylight.Kits.Interface.Settings;
 /// A row of KEY BINDINGS: an action's name and its keys, one for each way it is read (up, down, left and right for moving, one for a
 /// press). Chosen, it waits for a key for each way in turn, saying for which way, or what took the key just pressed.
 /// </summary>
-public sealed class BindingLine : Model
+public sealed partial class BindingLine : ViewModel
 {
-    private static readonly PropertyChangedEventArgs AllChanged = new PropertyChangedEventArgs(string.Empty);
-
     private readonly KeyBindingsContent _page;
     private readonly TextManager _texts;
 
@@ -32,8 +29,6 @@ public sealed class BindingLine : Model
         {
             Keys[i] = string.Empty;
         }
-
-        ListenCommand = new UICommand(Listen);
     }
 
     public Tag Action { get; }
@@ -45,8 +40,6 @@ public sealed class BindingLine : Model
     /// <summary>The key of each way, in capitals; empty where none is bound.</summary>
     public string[] Keys { get; private set; }
 
-    public UICommand ListenCommand { get; }
-
     public bool IsListening { get; private set; }
 
     /// <summary>The way waiting for its key, from 0.</summary>
@@ -55,6 +48,12 @@ public sealed class BindingLine : Model
     public string Prompt { get; private set; } = string.Empty;
 
     public string Clash { get; private set; } = string.Empty;
+
+    /// <summary>Waits for a key for each of its ways in turn, in place of any other row.</summary>
+    public void Listen()
+    {
+        _page.Listen(this);
+    }
 
     /// <summary>Reads its keys from the map in use.</summary>
     public void Show(InputMap map, KeyHints hints)
@@ -88,7 +87,7 @@ public sealed class BindingLine : Model
         if (changed)
         {
             Keys = keys;
-            Notify(AllChanged);
+            Changed();
         }
     }
 
@@ -98,7 +97,7 @@ public sealed class BindingLine : Model
         Way = 0;
         Clash = string.Empty;
         Prompt = Describe();
-        Notify(AllChanged);
+        Changed();
     }
 
     /// <summary>Waits for the next way's key; false when every way has its key.</summary>
@@ -112,7 +111,7 @@ public sealed class BindingLine : Model
         Way++;
         Clash = string.Empty;
         Prompt = Describe();
-        Notify(AllChanged);
+        Changed();
         return true;
     }
 
@@ -121,7 +120,7 @@ public sealed class BindingLine : Model
         string format = _texts.Get(in SettingTexts.TakenBy);
         string clash = string.Format(CultureInfo.InvariantCulture, format, takenBy);
         Clash = clash.ToUpperInvariant();
-        Notify(AllChanged);
+        Changed();
     }
 
     public void StopListening()
@@ -130,7 +129,7 @@ public sealed class BindingLine : Model
         Way = 0;
         Clash = string.Empty;
         Prompt = string.Empty;
-        Notify(AllChanged);
+        Changed();
     }
 
     private string Describe()
@@ -157,10 +156,5 @@ public sealed class BindingLine : Model
 
         string format = _texts.Get(in SettingTexts.PressAKeyFor);
         return string.Format(CultureInfo.InvariantCulture, format, name);
-    }
-
-    private void Listen()
-    {
-        _page.Listen(this);
     }
 }

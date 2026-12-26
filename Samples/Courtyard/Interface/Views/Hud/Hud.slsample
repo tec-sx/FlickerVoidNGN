@@ -1,0 +1,9 @@
+{
+  "Top": "Hud/Compass",
+  "TopLeft": "Hud/Portrait",
+  "TopRight": "Hud/Waypoint",
+  "BottomRight": "Hud/Speed",
+  "Bottom": "Hud/Prompt",
+  "HubHint": "Hud/QuietHint",
+  "Notes": { "Notes": [ { "Text": "Apple", "Word": "TAKEN" }, { "Icon": "Line.Lock", "Text": "Chest", "Word": "LOCKED" } ] },
+}

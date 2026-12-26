@@ -1,0 +1,4 @@
+/* What the tests' views are drawn with. */
+font Rajdhani 400 "Fonts/Rajdhani-Regular.ttf";
+
+Text { font: Rajdhani; font-size: 20; }

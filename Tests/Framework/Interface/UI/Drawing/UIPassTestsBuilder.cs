@@ -8,8 +8,9 @@ using Straylight.Engine.Graphics.Devices;
 using Straylight.Engine.Graphics.Textures;
 using Straylight.Engine.Services.Logging;
 using Straylight.Engine.Services.Resources;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Graphics.Views;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Drawing;
 
@@ -22,6 +23,7 @@ public sealed class UIPassTestsBuilder : IDisposable
     public const int Size = 64;
 
     private Game? _game;
+    private string? _scene;
 
     public MemoryLogOutput Output { get; } = new MemoryLogOutput(64, 8192);
 
@@ -44,6 +46,14 @@ public sealed class UIPassTestsBuilder : IDisposable
         }
     }
 
+    /// <summary>The scene the game starts in, seen by its first camera.</summary>
+    public UIPassTestsBuilder WithScene(string json)
+    {
+        Files.Add("Start.slscene", json);
+        _scene = "Start.slscene";
+        return this;
+    }
+
     public Game Build()
     {
         string content = Path.Combine(AppContext.BaseDirectory, "Content");
@@ -58,6 +68,7 @@ public sealed class UIPassTestsBuilder : IDisposable
         graphics.Device.Validation = true;
         graphics.VSync = false;
         options.Engine.Graphics = graphics;
+        options.StartScene = _scene;
         options.MainView = new RenderViewDescription(Size, Size, RenderLayers.World);
         try
         {
@@ -76,16 +87,11 @@ public sealed class UIPassTestsBuilder : IDisposable
 
         _game.Graphics!.MainView.Renderer.RayTracing = false;
         _game.UI!.LayoutSize = new Vector2(Size, Size);
+        _game.UI.AddViews(typeof(UIPassTestsBuilder).Assembly);
         return _game;
     }
 
-    /// <summary>The XAML over the screen, bound to the view model.</summary>
-    public View Show(string xaml, object viewModel)
-    {
-        View view = UI.Views.Parse(xaml, viewModel);
-        UI.Layers.Add(view, 0);
-        return view;
-    }
+    public View Show(ViewModel model) => UI.Screen.Show(model, ViewOrders.Hud);
 
     public void Run(int frames)
     {

@@ -7,7 +7,6 @@ using Straylight.Editor.Tests;
 
 namespace Straylight.Editor.Core.Tests.Meshes;
 
-[Collection(GameCollection.Name)]
 public sealed class MeshTransformBarTests : IDisposable
 {
     private readonly MeshModeTestsBuilder _builder = new MeshModeTestsBuilder();

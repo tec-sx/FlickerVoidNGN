@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Numerics;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Elements.Models;
 using Straylight.Kits.Map.Markers;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>
-/// The minimap (Hud/MinimapView.xaml): the grid under the player, turned so where it faces points up, and the markers near it at
+/// The minimap (Hud/Minimap.slview): the grid under the player, turned so where it faces points up, and the markers near it at
 /// their offsets. A fixed set of dots, so a frame makes nothing.
 /// </summary>
-public sealed class MinimapModel : Model
+public sealed partial class MinimapModel : ViewModel
 {
     /// <summary>The minimap's pixels to a metre.</summary>
     public const float PixelsPerMetre = 4;
@@ -24,21 +23,14 @@ public sealed class MinimapModel : Model
 
     public const int DotCount = 16;
 
-    private static readonly PropertyChangedEventArgs VisibleChanged = new PropertyChangedEventArgs(nameof(IsVisible));
-    private static readonly PropertyChangedEventArgs RingChanged = new PropertyChangedEventArgs(nameof(RingAngle));
-    private static readonly PropertyChangedEventArgs MapXChanged = new PropertyChangedEventArgs(nameof(MapX));
-    private static readonly PropertyChangedEventArgs MapYChanged = new PropertyChangedEventArgs(nameof(MapY));
-
     private readonly List<MinimapDot> _markers = new List<MinimapDot>();
     private bool _visible;
     private float _ring;
     private float _mapX;
-    private readonly float _facing;
     private float _mapY;
 
     public MinimapModel()
     {
-        _facing = 0;
         for (int i = 0; i < DotCount; i++)
         {
             _markers.Add(new MinimapDot());
@@ -78,15 +70,6 @@ public sealed class MinimapModel : Model
         }
     }
 
-    /// <summary>The arrow always points up: the map turns under it.</summary>
-    public float FacingAngle
-    {
-        get
-        {
-            return _facing;
-        }
-    }
-
     public List<MinimapDot> Markers
     {
         get
@@ -98,15 +81,15 @@ public sealed class MinimapModel : Model
     /// <summary>Lays it out for the player's place and heading and the marks the maps read for the compass.</summary>
     public void Update(bool visible, Vector3 place, float heading, ReadOnlySpan<CompassMark> marks)
     {
-        Set(ref _visible, visible, VisibleChanged);
+        Set(ref _visible, visible);
         if (!visible)
         {
             return;
         }
 
-        Set(ref _ring, -heading * (180 / MathF.PI), RingChanged);
-        Set(ref _mapX, -Repeat(place.X * PixelsPerMetre), MapXChanged);
-        Set(ref _mapY, -Repeat(place.Z * PixelsPerMetre), MapYChanged);
+        Set(ref _ring, -heading * (180 / MathF.PI));
+        Set(ref _mapX, -Repeat(place.X * PixelsPerMetre));
+        Set(ref _mapY, -Repeat(place.Z * PixelsPerMetre));
         int dot = 0;
         for (int i = 0; i < marks.Length && dot < _markers.Count; i++)
         {

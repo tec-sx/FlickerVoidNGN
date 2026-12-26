@@ -7,7 +7,6 @@ using Straylight.Extensions.Props.Files;
 
 namespace Straylight.Editor.Tests.Props;
 
-[Collection(GameCollection.Name)]
 public sealed class PropEditorViewModelTests : IDisposable
 {
     private readonly PropEditorViewModelTestsBuilder _builder = new PropEditorViewModelTestsBuilder();

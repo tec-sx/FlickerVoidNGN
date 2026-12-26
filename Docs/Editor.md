@@ -165,4 +165,4 @@ The Preview card shares the main image and its controls: drag the shape to rotat
 
 ## Build and test
 
-- `dotnet run --project Source/Editor -- Samples/Courtyard/Courtyard.slproject` opens the courtyard (`FLICKERVOID_ENGINE` set to the engine's folder). Tests: `Tests/Editor`; the ones that make a game run one at a time (`GameCollection`, NoesisGUI starts on one thread at once) and draw on any GPU, lavapipe too.
+- `dotnet run --project Source/Editor -- Samples/Courtyard/Courtyard.slproject` opens the courtyard (`FLICKERVOID_ENGINE` set to the engine's folder). Tests: `Tests/Editor`; the ones that make a game run one at a time (`GameCollection`) and draw on any GPU, lavapipe too.

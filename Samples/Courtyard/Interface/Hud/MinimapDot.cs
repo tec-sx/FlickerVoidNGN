@@ -1,16 +1,10 @@
-using System.ComponentModel;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>A marker on the minimap: its offset from the middle, whether it is the waypoint, or nothing shown.</summary>
-public sealed class MinimapDot : Model
+public sealed partial class MinimapDot : ViewModel
 {
-    private static readonly PropertyChangedEventArgs XChanged = new PropertyChangedEventArgs(nameof(X));
-    private static readonly PropertyChangedEventArgs YChanged = new PropertyChangedEventArgs(nameof(Y));
-    private static readonly PropertyChangedEventArgs TrackedChanged = new PropertyChangedEventArgs(nameof(IsTracked));
-    private static readonly PropertyChangedEventArgs ShownChanged = new PropertyChangedEventArgs(nameof(IsShown));
-
     private float _x;
     private float _y;
     private bool _tracked;
@@ -50,14 +44,14 @@ public sealed class MinimapDot : Model
 
     internal void Show(float x, float y, bool tracked)
     {
-        Set(ref _x, x, XChanged);
-        Set(ref _y, y, YChanged);
-        Set(ref _tracked, tracked, TrackedChanged);
-        Set(ref _shown, true, ShownChanged);
+        Set(ref _x, x);
+        Set(ref _y, y);
+        Set(ref _tracked, tracked);
+        Set(ref _shown, true);
     }
 
     internal void Hide()
     {
-        Set(ref _shown, false, ShownChanged);
+        Set(ref _shown, false);
     }
 }

@@ -160,8 +160,6 @@ public sealed class CourtyardGame : GameSetup
             return;
         }
 
-        Interface = new CourtyardInterface(game, game.UI);
-        game.Frame.Add(FramePhaseType.Interface, Interface);
         Interactions interactions = game.Modules.Get<InteractionKit>().Interactions;
         Inventories inventories = game.Modules.Get<InventoryKit>().Inventories;
         Maps maps = game.Modules.Get<MapKit>().Maps;
@@ -172,6 +170,8 @@ public sealed class CourtyardGame : GameSetup
         DrivingKit driving = game.Modules.Get<DrivingKit>();
         CourtyardHud hud = new CourtyardHud(game, kit, interactions, inventories, maps, conversations, quests, attributes, abilities, driving);
         game.Frame.Add(FramePhaseType.Interface, hud);
+        Interface = new CourtyardInterface(game, game.UI, kit);
+        game.Frame.Add(FramePhaseType.Interface, Interface);
     }
 
     /// <summary>The sequence that swings the camera and the bell start, and so does the hand the options name, or the gate's with no window.</summary>

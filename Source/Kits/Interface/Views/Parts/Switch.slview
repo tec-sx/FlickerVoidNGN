@@ -1,0 +1,5 @@
+<!-- On or off: a slider of two steps, so left and right flip it at once; its two halves name them, and a click on either takes it. -->
+<Slider class="switch" class.on="{$value}" value="{$value}" least="0" most="1" step="1">
+  <Box class="half off" part="less"><Text text="@Interface.Settings.Off" /></Box>
+  <Box class="half set" part="more"><Text text="@Interface.Settings.On" /></Box>
+</Slider>

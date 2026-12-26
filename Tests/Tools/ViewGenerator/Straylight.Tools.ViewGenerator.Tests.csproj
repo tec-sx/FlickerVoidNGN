@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Source/Tools/ViewGenerator/Straylight.Tools.ViewGenerator.csproj" />
+    <!-- The generator holds the readers of views too, so the Framework's names need the alias here. -->
+    <ProjectReference Include="../../../Source/Framework/Interface/Elements/Straylight.Framework.Elements.csproj" Aliases="elements" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+</Project>

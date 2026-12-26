@@ -10,7 +10,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelKeysTests : IDisposable
 {
     private const string Block = "{ \"id\": \"0000000000000003\", \"name\": \"Block\", \"transform\": { \"position\": [0, -0.5, 0] }, \"solid\": { \"box\": [1, 1, 1] } }";

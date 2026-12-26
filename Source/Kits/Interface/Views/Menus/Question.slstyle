@@ -1,0 +1,5 @@
+.ask { margin: 0 0 28 0; fill: #000000A8; }
+.asked { width: 614; align: center; fill: $well; corners: cut 16 0; }
+.detail { margin: 10 0 0 0; }
+.left { color: $accent; margin: 10 0 0 0; }
+.answers { gap: 12; align: right; margin: 26 0 0 0; }

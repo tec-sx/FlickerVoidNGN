@@ -1,0 +1,5 @@
+<!-- A section's number and name on the strip under the bar, underlined in yellow while it shows. -->
+<Button class="section-tab">
+  <Row class="names"><Text class="index" text="{$number}" /><Text class="section" text="{$label}" /></Row>
+  <Box class="slab" />
+</Button>

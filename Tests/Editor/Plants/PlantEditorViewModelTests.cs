@@ -9,7 +9,6 @@ using Straylight.Extensions.Foliage.Plants;
 
 namespace Straylight.Editor.Tests.Plants;
 
-[Collection(GameCollection.Name)]
 public sealed class PlantEditorViewModelTests : IDisposable
 {
     private readonly PlantEditorViewModelTestsBuilder _builder = new PlantEditorViewModelTestsBuilder();

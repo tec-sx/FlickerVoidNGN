@@ -1,0 +1,18 @@
+.menu { fill: $void; }
+.pages { margin: 64 0 28 0; transition: 0.22s; }
+.word { margin: 24 0 0 48; align: left top; }
+.bar { height: 50; margin: 14 0 0 300; align: stretch top;
+  /* The strips reach past the lane, whose edges cut them where the bar beside them ends. */
+  .lane { width: fill; clip: true; }
+  .strips { fill: $accent; align: left center; margin: 0 0 0 -1.15; }
+  .solid { fill: $accent; margin: 0 0 0 300; }
+  .end { width: 50; fill: $accent; }
+}
+.close { size: 50; fill: $accent;
+  Shape { line: 2 $ink; align: center; }
+  &:focus { fill: $accent-lit; }
+}
+.foot { height: 28; margin: 0 48; padding: 0 14; align: stretch bottom; fill: $accent;
+  .way { align: left center; gap: 5; }
+  .hints { align: right center; gap: 22; color: $ink; }
+}

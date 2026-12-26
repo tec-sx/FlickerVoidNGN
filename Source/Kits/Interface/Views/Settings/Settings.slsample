@@ -1,0 +1,91 @@
+{
+  "Groups": [
+    {
+      "Title": "DISPLAY",
+      "Lines": [
+        {
+          "IsEnabled": true,
+          "Row": {
+            "Name": "V-sync",
+            "Value": 0,
+            "IsSwitch": true,
+            "Maximum": 1,
+            "IsChoice": false,
+            "ValueText": "false",
+            "IsAmount": false,
+            "Minimum": 0,
+            "Step": 1,
+            "About": "Waits for the display before showing each frame, so no frame tears; the frame rate stops at the display's.",
+          },
+          "Cost": 0,
+          "Without": "More frames, some torn",
+        },
+      ],
+    },
+    {
+      "Title": "LIGHT",
+      "Lines": [
+        {
+          "IsEnabled": true,
+          "Row": {
+            "Name": "Ray tracing",
+            "Value": 0,
+            "IsSwitch": true,
+            "Maximum": 1,
+            "IsChoice": false,
+            "ValueText": "false",
+            "IsAmount": false,
+            "Minimum": 0,
+            "Step": 1,
+          },
+        },
+        {
+          "Row": {
+            "Name": "Live bounce light",
+            "Value": 0,
+            "IsSwitch": true,
+            "Maximum": 1,
+            "IsChoice": false,
+            "ValueText": "false",
+            "IsAmount": false,
+            "Minimum": 0,
+            "Step": 1,
+          },
+        },
+      ],
+    },
+    {
+      "Title": "IMAGE",
+      "Lines": [
+        {
+          "IsEnabled": true,
+          "Row": {
+            "Name": "Anti-aliasing",
+            "Value": 0,
+            "IsSwitch": false,
+            "Maximum": 4,
+            "IsChoice": true,
+            "ValueText": "Off",
+            "IsAmount": false,
+            "Minimum": 0,
+            "Step": 1,
+          },
+        },
+        {
+          "Row": {
+            "Name": "Ray reconstruction",
+            "Value": 1,
+            "IsSwitch": true,
+            "Maximum": 1,
+            "IsChoice": false,
+            "ValueText": "true",
+            "IsAmount": false,
+            "Minimum": 0,
+            "Step": 1,
+          },
+        },
+      ],
+    },
+  ],
+  "Card": "Groups[0].Lines[0]",
+}

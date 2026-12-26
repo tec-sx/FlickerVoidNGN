@@ -4,7 +4,7 @@ using Straylight.Framework.UI.Stages;
 
 namespace Straylight.Framework.UI.Tests.Stages;
 
-/// <summary>A shown stage is drawn by a view of its own at its view's place over the interface, clear where it holds nothing.</summary>
+/// <summary>A shown stage is drawn by a view of its own and seen in the interface at its place, clear where it holds nothing.</summary>
 public sealed class StageDrawingTests : IDisposable
 {
     private readonly StageDrawingTestsBuilder _builder = new StageDrawingTestsBuilder();
@@ -15,11 +15,11 @@ public sealed class StageDrawingTests : IDisposable
     }
 
     [Fact]
-    public void AShownStageIsDrawnOverTheInterfaceAtItsPlace()
+    public void AShownStageIsDrawnInTheInterfaceAtItsPlace()
     {
         Stage stage = _builder.Build();
 
-        _builder.Drawing.Run(3);
+        _builder.Drawing.Run(4);
 
         Entity box = stage.Scene.Find(new EntityId(0x5902));
         _builder.Drawing.Game.Graphics!.Meshes.GetLayer(box).Should().Be(StageDrawingTestsBuilder.Layer);
@@ -37,9 +37,9 @@ public sealed class StageDrawingTests : IDisposable
     public void AHiddenStageIsNotDrawn()
     {
         Stage stage = _builder.Build();
-        _builder.Drawing.Run(3);
+        _builder.Drawing.Run(4);
 
-        StageListTestsBuilder.FindView(_builder.View).Visibility = Noesis.Visibility.Collapsed;
+        _builder.View.IsShown = false;
         _builder.Drawing.Run(2);
 
         stage.View!.Enabled.Should().BeFalse();
@@ -50,12 +50,12 @@ public sealed class StageDrawingTests : IDisposable
     public void AStageWhoseViewGrowsIsDrawnAtItsNewSize()
     {
         Stage stage = _builder.Build();
-        _builder.Drawing.Run(3);
+        _builder.Drawing.Run(4);
 
         bool beyond = StageDrawingTestsBuilder.IsRed(_builder.Pixel(36, 32));
 
-        StageListTestsBuilder.FindView(_builder.View).Width = 48;
-        _builder.Drawing.Run(StageList.SettleFrames + 3);
+        _builder.View.Width = 48;
+        _builder.Drawing.Run(StageList.SettleFrames + 4);
 
         beyond.Should().BeTrue();
         stage.View!.Target!.Description.Width.Should().Be(48);
@@ -67,13 +67,12 @@ public sealed class StageDrawingTests : IDisposable
     public void WhileItsViewGrowsItsPictureIsStretchedAndMadeOnceAtTheEnd()
     {
         Stage stage = _builder.Build();
-        _builder.Drawing.Run(3);
-        Noesis.FrameworkElement view = StageListTestsBuilder.FindView(_builder.View);
+        _builder.Drawing.Run(4);
         RenderView? first = stage.View;
 
         for (int i = 1; i <= 8; i++)
         {
-            view.Width = 32 + (i * 2);
+            _builder.View.Width = 32 + (i * 2);
             _builder.Drawing.Run(1);
         }
 
@@ -91,7 +90,7 @@ public sealed class StageDrawingTests : IDisposable
     public void AStageFollowsTheMainViewsSettings()
     {
         Stage stage = _builder.Build();
-        _builder.Drawing.Run(3);
+        _builder.Drawing.Run(4);
 
         _builder.Drawing.Game.Graphics!.MainView.Renderer.FlatLook = true;
         _builder.Drawing.Run(1);

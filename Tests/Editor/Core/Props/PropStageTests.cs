@@ -13,7 +13,6 @@ using Straylight.Framework.Entities;
 
 namespace Straylight.Editor.Core.Tests.Props;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class PropStageTests : IDisposable
 {
     private readonly PropEditorViewModelTestsBuilder _builder = new PropEditorViewModelTestsBuilder();

@@ -8,7 +8,6 @@ using Straylight.Extensions.Vehicles.Files;
 
 namespace Straylight.Editor.Tests.Vehicles;
 
-[Collection(GameCollection.Name)]
 public sealed class VehicleEditorViewModelTests : IDisposable
 {
     private readonly VehicleEditorViewModelTestsBuilder _builder = new VehicleEditorViewModelTestsBuilder();

@@ -1,0 +1,2 @@
+<!-- A thin bar, full up to a share from 0 to 1. -->
+<Box class="meter"><Box class="full" width="{$share:0%}" /></Box>

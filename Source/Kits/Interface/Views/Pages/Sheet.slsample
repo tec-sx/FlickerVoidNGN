@@ -1,0 +1,23 @@
+{
+  "Card": "Lines[0]",
+  "Lines": [
+    {
+      "Heading": "BODY",
+      "Stand": "Plain",
+      "IsChosen": true,
+      "Name": "Strength",
+      "Value": "5",
+      "HasShare": true,
+      "Share": 0.5,
+      "Description": "What you can lift, and for how long.",
+      "Limit": "OF 10",
+      "Blocks": [
+        { "Heading": "WHERE IT COMES FROM", "Parts": [ { "Stand": "Plain", "Name": "Base", "Value": "5" } ] },
+        { "Heading": "WHAT ASKS FOR IT", "Parts": [ { "Stand": "Plain", "Name": "Carry", "Value": "+25", "Note": "BODY" } ] },
+      ],
+    },
+    { "Stand": "Plain", "Name": "Carry", "Value": "35", "HasShare": true, "Share": 0.35 },
+    { "Heading": "SKILL", "Stand": "Plain", "Name": "Perception", "Value": "5", "HasShare": true, "Share": 0.5 },
+    { "Stand": "Plain", "Name": "Persuasion", "Value": "3", "HasShare": true, "Share": 0.3 },
+  ],
+}

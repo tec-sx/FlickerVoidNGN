@@ -1,45 +1,46 @@
 using System;
-using System.ComponentModel;
-using System.Globalization;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Kits.Interface.Hud;
 
-/// <summary>The odds of a check beside an offer or a choice (<c>PERSUASION 58 %</c>), shown by the kit's template; its words are made only as they change.</summary>
-public sealed class OddsModel : Model
+/// <summary>The odds of a check beside an offer or a choice, <c>PERSUASION 58 %</c>.</summary>
+public sealed partial class OddsModel : ViewModel
 {
-    private static readonly PropertyChangedEventArgs TextChanged = new PropertyChangedEventArgs(nameof(Text));
-
-    private string _text = string.Empty;
     private string _name = string.Empty;
-    private int _percent = -1;
+    private int _percent;
 
-    /// <summary>Empty where nothing is rolled.</summary>
-    public string Text
+    /// <summary>What is rolled, in capitals; empty where nothing is.</summary>
+    public string Name
     {
         get
         {
-            return _text;
+            return _name;
+        }
+    }
+
+    public int Percent
+    {
+        get
+        {
+            return _percent;
         }
     }
 
     /// <param name="odds">From 0 to 1.</param>
     public void Show(string name, float odds)
     {
-        int percent = (int)MathF.Round(odds * 100);
-        if (percent == _percent && string.Equals(name, _name, StringComparison.Ordinal))
+        if (!string.Equals(name, _name, StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            string capitals = name.ToUpperInvariant();
+            Set(ref _name, capitals);
         }
 
-        _percent = percent;
-        _name = name;
-        string words = name.ToUpperInvariant() + " " + percent.ToString(CultureInfo.InvariantCulture) + " %";
-        Set(ref _text, words, TextChanged);
+        int percent = (int)MathF.Round(odds * 100);
+        Set(ref _percent, percent);
     }
 
     public void Hide()
     {
-        _percent = -1;
-        Set(ref _text, string.Empty, TextChanged);
+        Set(ref _name, string.Empty);
     }
 }

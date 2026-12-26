@@ -1,0 +1,22 @@
+<!-- KEY BINDINGS: columns, three beside each other, each its title, a faint line and its rows. A row is a button, its action's name at the
+     left and its keys on caps at the right; chosen, it fills yellow and waits for a key, saying for which way, or what took the key
+     just pressed. -->
+<ScrollArea model="KeyBindingsContent">
+  <Grid class="columns">
+    <Each in="{Groups}">
+      <Column class="group" focused="{^Focused}">
+        <Text class="label" text="{Title}" />
+        <Box class="rule under" />
+        <Each in="{Lines}">
+          <Button class="line" class.listening="{IsListening}" press="{Listen}">
+            <Box class="mark" />
+            <Text class="name" text="{Name}" />
+            <Row class="keys" visible="{!IsListening}"><Each in="{Keys}"><KeyCap class="large" label="{.}" /></Each></Row>
+            <Text class="crumb waiting" text="{Prompt}" visible="{Prompt}" />
+            <Text class="crumb waiting" text="{Clash}" visible="{Clash}" />
+          </Button>
+        </Each>
+      </Column>
+    </Each>
+  </Grid>
+</ScrollArea>

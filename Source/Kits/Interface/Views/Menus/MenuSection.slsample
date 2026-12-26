@@ -1,0 +1,7 @@
+{
+  "Children": [
+    { "Content": "Settings/Settings", "IsSelected": true, "IsEnabled": true, "Title": "GRAPHICS" },
+    { "Content": "Settings/Settings", "IsEnabled": true, "Title": "SOUND" },
+  ],
+  "Selected": "Children[0]",
+}

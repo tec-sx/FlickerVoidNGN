@@ -1,0 +1,5 @@
+{
+  "BottomRight": "Hud/Speed",
+  "HubHint": "Hud/QuietHint",
+  "Notes": { "Notes": [ { "Text": "Mug of ale", "Word": "TAKEN" }, { "Icon": "Line.Lock", "Text": "Cellar door", "Word": "LOCKED" } ] },
+}

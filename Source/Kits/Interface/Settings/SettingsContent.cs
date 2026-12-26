@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Settings;
@@ -8,14 +7,13 @@ namespace Straylight.Kits.Interface.Settings;
 /// row in focus. The rows read their variables back each frame while it shows. A change of a row that asks to be kept, as the window's
 /// do, asks whether to keep it, and goes back unless kept within fifteen seconds.
 /// </summary>
-public sealed class SettingsContent : MenuContent
+public sealed partial class SettingsContent : MenuContent
 {
     public const float KeepSeconds = 15;
 
-    private static readonly PropertyChangedEventArgs CardChanged = new PropertyChangedEventArgs(nameof(Card));
-
     private readonly SettingLine[] _all;
     private readonly string[] _kept;
+    private SettingLine? _card;
     private SettingLine? _asked;
     private int _askedIndex;
     private string _askedFrom = string.Empty;
@@ -55,22 +53,17 @@ public sealed class SettingsContent : MenuContent
     }
 
     /// <summary>The row whose card shows: the one in focus last.</summary>
-    public SettingLine? Card { get; private set; }
-
-    /// <summary>The row in focus in the view, handed over by its focused item.</summary>
-    public object? Focused
+    public SettingLine? Card
     {
         get
         {
-            return Card;
+            return _card;
         }
         set
         {
-            SettingLine? line = value as SettingLine;
-            if (line is not null && line != Card)
+            if (value is not null)
             {
-                Card = line;
-                Notify(CardChanged);
+                Set(ref _card, value);
             }
         }
     }
@@ -83,10 +76,9 @@ public sealed class SettingsContent : MenuContent
             _kept[i] = _all[i].Row.Variable.Text;
         }
 
-        if (Card is null && _all.Length > 0)
+        if (_card is null && _all.Length > 0)
         {
             Card = _all[0];
-            Notify(CardChanged);
         }
     }
 

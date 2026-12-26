@@ -1,0 +1,8 @@
+<!-- A screen of its own with buttons one under another, each 200 by 40. -->
+<Box model="ButtonsModel" fill="#00000080" holds-focus="true">
+  <Column align="left top">
+    <Each in="{Buttons}">
+      <Button press="{Press}" size="200 40" fill="#FFFFFF"/>
+    </Each>
+  </Column>
+</Box>

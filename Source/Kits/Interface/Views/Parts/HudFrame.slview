@@ -1,0 +1,6 @@
+<!-- A panel: a dark plate with two cut corners and, at the other two, a tick outside its line; lit while it has the focus. -->
+<Box class="plate" class.lit="{$lit}">
+  <Box class="tick low" />
+  <Box class="tick high" />
+  <Box class="inside" padding="{$padding}"><Slot /></Box>
+</Box>

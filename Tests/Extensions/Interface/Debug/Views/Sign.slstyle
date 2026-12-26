@@ -1,0 +1,3 @@
+.sign { width: 400; height: 300; }
+.ring { width: 200; height: 100; }
+.face { fill: #ff0000; }

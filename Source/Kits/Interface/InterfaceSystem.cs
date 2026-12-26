@@ -2,14 +2,12 @@ using Straylight.Framework;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.UI;
-using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Kits.Interface;
 
 /// <summary>
 /// The interface kit's turn, before the UI and paused or not: opens the hub on its keys while no menu is open and only the world's
-/// input context is held, hides the HUD under a
-/// menu, and keeps the notes panel up to date. What the game put in the HUD the game updates. It makes nothing each frame.
+/// input context is held, and hides the HUD under a menu, its notes waiting. What the game put in the HUD the game updates.
 /// </summary>
 public sealed class InterfaceSystem : GameSystem
 {
@@ -32,8 +30,7 @@ public sealed class InterfaceSystem : GameSystem
     public override void Update(in FrameTime time)
     {
         UIManager? ui = _game.UI;
-        HudShell? hud = _kit.Hud;
-        if (ui is null || hud is null)
+        if (ui is null || _kit.HudView is null)
         {
             return;
         }
@@ -60,15 +57,7 @@ public sealed class InterfaceSystem : GameSystem
             }
         }
 
-        if (_kit.HudView is not null)
-        {
-            _kit.HudView.IsVisible = !menuOpen;
-        }
-
-        ui.Hud.IsVisible = !menuOpen;
-        if (!menuOpen)
-        {
-            hud.UpdateNotes();
-        }
+        _kit.HudView.IsVisible = !menuOpen;
+        ui.Notes.IsHeld = menuOpen;
     }
 }

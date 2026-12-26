@@ -7,7 +7,6 @@ using Straylight.Editor.Tests.Viewports;
 
 namespace Straylight.Editor.Tests.Core.Water;
 
-[Collection(GameCollection.Name)]
 public sealed class HollowFillTests : IDisposable
 {
     private readonly ViewportViewModelLandscapeTestsBuilder _builder = new ViewportViewModelLandscapeTestsBuilder();

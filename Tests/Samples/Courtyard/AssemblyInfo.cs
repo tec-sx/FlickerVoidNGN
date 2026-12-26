@@ -1,2 +1,2 @@
-// One interface at a time: NoesisGUI's readers and its theme belong to the whole process.
+// One at a time: what a frame allocates is counted over the whole process.
 [assembly: CollectionBehavior(CollectionBehavior.CollectionPerAssembly)]

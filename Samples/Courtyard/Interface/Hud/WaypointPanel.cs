@@ -1,27 +1,16 @@
-using System.ComponentModel;
-using System.Globalization;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
-/// <summary>The courtyard's part of the HUD's top right panel (Views/Hud/WaypointView.xaml): the minimap, the waypoint and how far it is, and the tracked quest's next step.</summary>
-public sealed class WaypointPanel : Model
+/// <summary>The courtyard's part of the HUD's top right panel (Hud/Waypoint.slview): the minimap, the waypoint and how far it is, and the tracked quest's next step.</summary>
+public sealed partial class WaypointPanel : ViewModel
 {
-    private static readonly PropertyChangedEventArgs HasTrackedChanged = new PropertyChangedEventArgs(nameof(HasTracked));
-    private static readonly PropertyChangedEventArgs NameChanged = new PropertyChangedEventArgs(nameof(TrackedName));
-    private static readonly PropertyChangedEventArgs AwayChanged = new PropertyChangedEventArgs(nameof(TrackedAway));
-
-    private static readonly PropertyChangedEventArgs HasQuestChanged = new PropertyChangedEventArgs(nameof(HasQuest));
-    private static readonly PropertyChangedEventArgs QuestNameChanged = new PropertyChangedEventArgs(nameof(QuestName));
-    private static readonly PropertyChangedEventArgs QuestStepChanged = new PropertyChangedEventArgs(nameof(QuestStep));
-
     private bool _hasTracked;
     private bool _hasQuest;
     private string _questName = string.Empty;
     private string _questStep = string.Empty;
     private string _name = string.Empty;
-    private string _away = string.Empty;
-    private int _metres = -1;
+    private int _metres;
 
     public MinimapModel Minimap { get; } = new MinimapModel();
 
@@ -41,11 +30,12 @@ public sealed class WaypointPanel : Model
         }
     }
 
-    public string TrackedAway
+    /// <summary>How far the waypoint is.</summary>
+    public int Metres
     {
         get
         {
-            return _away;
+            return _metres;
         }
     }
 
@@ -76,32 +66,26 @@ public sealed class WaypointPanel : Model
 
     public void ShowQuest(string name, string step)
     {
-        Set(ref _questName, name, QuestNameChanged);
-        Set(ref _questStep, step, QuestStepChanged);
-        Set(ref _hasQuest, true, HasQuestChanged);
+        Set(ref _questName, name);
+        Set(ref _questStep, step);
+        Set(ref _hasQuest, true);
     }
 
     public void HideQuest()
     {
-        Set(ref _hasQuest, false, HasQuestChanged);
+        Set(ref _hasQuest, false);
     }
 
-    /// <summary>Shows the waypoint and how far it is; the distance text is made again only as the whole metres change.</summary>
+    /// <summary>Shows the waypoint and how far it is.</summary>
     public void ShowTracked(string name, float distance)
     {
-        Set(ref _hasTracked, true, HasTrackedChanged);
-        Set(ref _name, name, NameChanged);
-        int metres = (int)distance;
-        if (metres != _metres)
-        {
-            _metres = metres;
-            _away = metres.ToString(CultureInfo.InvariantCulture) + " m";
-            Notify(AwayChanged);
-        }
+        Set(ref _hasTracked, true);
+        Set(ref _name, name);
+        Set(ref _metres, (int)distance);
     }
 
     public void HideTracked()
     {
-        Set(ref _hasTracked, false, HasTrackedChanged);
+        Set(ref _hasTracked, false);
     }
 }

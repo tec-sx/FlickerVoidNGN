@@ -1,29 +1,22 @@
-using System.ComponentModel;
-using System.Globalization;
 using Straylight.Framework;
 using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Title;
 
 /// <summary>
-/// The GAME page (Title/FlowView.xaml): the big choices at the left and, in a game, the card of what is going on now (the place, the
+/// The GAME page (Title/Flow.slview): the big choices at the left and, in a game, the card of what is going on now (the place, the
 /// hour, the waypoint and the time played); on the title, the game's version instead. The place and the waypoint are the game's to
 /// tell (<see cref="SetNow"/>); the kit knows the clock.
 /// </summary>
-public sealed class FlowContent : MenuContent
+public sealed partial class FlowContent : MenuContent
 {
-    private static readonly PropertyChangedEventArgs PlaceChanged = new PropertyChangedEventArgs(nameof(Place));
-    private static readonly PropertyChangedEventArgs PlaceLineChanged = new PropertyChangedEventArgs(nameof(PlaceLine));
-    private static readonly PropertyChangedEventArgs TimeChanged = new PropertyChangedEventArgs(nameof(Time));
-    private static readonly PropertyChangedEventArgs TrackedChanged = new PropertyChangedEventArgs(nameof(Tracked));
-    private static readonly PropertyChangedEventArgs PlayedChanged = new PropertyChangedEventArgs(nameof(Played));
-
     private readonly Game _game;
     private string _place = string.Empty;
     private string _placeLine = string.Empty;
-    private string _time = string.Empty;
     private string _tracked = string.Empty;
-    private string _played = string.Empty;
+    private int _day;
+    private int _minute;
+    private int _played;
 
     public FlowContent(Game game, TitleAction[] actions, bool isTitle, string version)
     {
@@ -38,14 +31,6 @@ public sealed class FlowContent : MenuContent
     public bool IsTitle { get; }
 
     public string Version { get; }
-
-    public bool ShowsNow
-    {
-        get
-        {
-            return !IsTitle;
-        }
-    }
 
     public string Place
     {
@@ -63,14 +48,6 @@ public sealed class FlowContent : MenuContent
         }
     }
 
-    public string Time
-    {
-        get
-        {
-            return _time;
-        }
-    }
-
     public string Tracked
     {
         get
@@ -79,11 +56,45 @@ public sealed class FlowContent : MenuContent
         }
     }
 
-    public string Played
+    /// <summary>The game's day, from 1.</summary>
+    public int Day
     {
         get
         {
-            return _played;
+            return _day;
+        }
+    }
+
+    public int Hour
+    {
+        get
+        {
+            return _minute / 60;
+        }
+    }
+
+    public int Minute
+    {
+        get
+        {
+            return _minute % 60;
+        }
+    }
+
+    public int HoursPlayed
+    {
+        get
+        {
+            return _played / 60;
+        }
+    }
+
+    /// <summary>The minutes over the whole hours played.</summary>
+    public int MinutesPlayed
+    {
+        get
+        {
+            return _played % 60;
         }
     }
 
@@ -94,34 +105,18 @@ public sealed class FlowContent : MenuContent
             return;
         }
 
-        int hour = (int)_game.Clock.Hour;
-        int minute = (int)((_game.Clock.Hour - hour) * 60);
-        string time = (_game.Clock.Day + 1).ToString(CultureInfo.InvariantCulture) + " · " + hour.ToString("00", CultureInfo.InvariantCulture)
-            + ":" + minute.ToString("00", CultureInfo.InvariantCulture);
-        Change(ref _time, time, TimeChanged);
-        int seconds = (int)_game.Engine.Time.ElapsedSeconds;
-        int hours = seconds / 3600;
-        int minutes = (seconds / 60) % 60;
-        string played = hours.ToString(CultureInfo.InvariantCulture) + "h " + minutes.ToString("00", CultureInfo.InvariantCulture) + "m";
-        Change(ref _played, played, PlayedChanged);
+        Set(ref _day, _game.Clock.Day + 1);
+        int minute = (int)(_game.Clock.Hour * 60);
+        Set(ref _minute, minute);
+        int played = (int)(_game.Engine.Time.ElapsedSeconds / 60);
+        Set(ref _played, played);
     }
 
     /// <summary>Tells where the player is (the place and the line under it) and the waypoint followed; empty texts leave rows blank.</summary>
     public void SetNow(string place, string placeLine, string tracked)
     {
-        Change(ref _place, place, PlaceChanged);
-        Change(ref _placeLine, placeLine, PlaceLineChanged);
-        Change(ref _tracked, tracked, TrackedChanged);
-    }
-
-    private void Change(ref string field, string value, PropertyChangedEventArgs changed)
-    {
-        if (string.Equals(field, value, System.StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        field = value;
-        Notify(changed);
+        Set(ref _place, place);
+        Set(ref _placeLine, placeLine);
+        Set(ref _tracked, tracked);
     }
 }

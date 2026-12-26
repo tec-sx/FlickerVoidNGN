@@ -1,0 +1,17 @@
+<!-- The speedometer: the speed large over its bar, the indicators either side of it, and under it the lamps, reverse, the hand brake and a
+     stalled engine as words that light up, and how sound the vehicle is. -->
+<Column class="speed" model="SpeedModel">
+  <Box>
+    <Shape class="turn left" class.lit="{IsLeftOn}" path="M 12,0 L 0,9 L 12,18 Z" />
+    <Shape class="turn right" class.lit="{IsRightOn}" path="M 0,0 L 12,9 L 0,18 Z" />
+    <Row class="told"><Text class="title number" text="{Speed}" /><Text class="label unit" text="km/h" /></Row>
+  </Box>
+  <Meter class="along" share="{Share}" />
+  <Box class="words">
+    <Text class="label word" class.lights="{IsLit}" text="@Interface.Speed.Lights" />
+    <Text class="label word middle" class.back="{IsReversing}" text="@Interface.Speed.Reverse" />
+    <Text class="label word end" class.brake="{IsHandBrakeOn}" text="@Interface.Speed.Brake" />
+  </Box>
+  <Row class="sound"><Text class="label" text="@Interface.Speed.Condition" /><Meter class="plain" share="{Condition}" /></Row>
+  <Text class="label stalled" text="@Interface.Speed.Stalled" visible="{IsStalled}" />
+</Column>

@@ -1,7 +1,6 @@
 using System.Numerics;
 using Straylight.Framework.Entities;
 using Straylight.Framework.UI.Markers;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Markers;
 
@@ -39,28 +38,8 @@ public sealed class WorldMarkersTestsBuilder : IDisposable
         return Game.UI.Markers;
     }
 
-    /// <summary>A named block of 40 by 20 that takes hits, aligned as given, which says where it sits against its point.</summary>
-    public View Block(string name, string horizontal, string vertical)
-    {
-        string xaml = "<Border xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Width=\"40\" Height=\"20\" Background=\"White\""
-            + " HorizontalAlignment=\"" + horizontal + "\" VerticalAlignment=\"" + vertical + "\" />";
-        View view = Game.UI.Views.Parse(xaml, new EmptyModel());
-        view.Root.Name = name;
-        return view;
-    }
-
-    /// <summary>The name of the innermost element hit at the pixel, or null.</summary>
-    public string? HitAt(float x, float y)
-    {
-        object? hit = Game.UI.FindTopElement(new Vector2(x, y));
-        Noesis.FrameworkElement? element = hit as Noesis.FrameworkElement;
-        if (element is null)
-        {
-            return null;
-        }
-
-        return element.Name;
-    }
+    /// <summary>Whether a view is at the pixel.</summary>
+    public bool IsHit(float x, float y) => Game.UI.Screen.IsOverView(new Vector2(x, y));
 
     public void MoveLantern(Vector3 position)
     {

@@ -1,0 +1,7 @@
+.cell { size: 112; fill: $well; line: 1 $faint; transition: 0.12s;
+  .holds { align: center; padding: 8; }
+  .count { font-size: 15; font-weight: 600; align: right bottom; margin: 0 9 5 0; }
+  .ticks { line: 2 $accent; hidden: true; }
+  &:focus { line: $tint; }
+  &:checked { line: $tint; fill: $hover; .ticks { hidden: false; } }
+}

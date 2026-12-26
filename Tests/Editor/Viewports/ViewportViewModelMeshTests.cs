@@ -27,7 +27,6 @@ using KeyBinding = Straylight.Editor.Core.Input.KeyBinding;
 
 namespace Straylight.Editor.Tests.Viewports;
 
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelMeshTests : IDisposable
 {
     private const int Size = 64;

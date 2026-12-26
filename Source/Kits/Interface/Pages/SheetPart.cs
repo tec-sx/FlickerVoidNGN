@@ -1,7 +1,9 @@
+using Straylight.Framework.Elements.Models;
+
 namespace Straylight.Kits.Interface.Pages;
 
 /// <summary>A row of a block of a line's card: a name with its amount, a word for what it is, and the amount before where something changes it.</summary>
-public sealed class SheetPart
+public sealed partial class SheetPart : ViewModel
 {
     public SheetPart(string name, string value, string note)
     {

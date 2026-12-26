@@ -1,67 +1,49 @@
 using System;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using Straylight.Framework.UI;
+using System.Collections.Generic;
 using Straylight.Framework.UI.Menus;
 
 namespace Straylight.Kits.Interface.Pages;
 
 /// <summary>
-/// A page of lines in groups with a card of the one chosen (Views/Pages/SheetView.xaml): the character's attributes with what makes
-/// up each, or perks and abilities with which are had, can be learned, and why the others can't. The game's <see cref="SheetSource"/>
-/// lays its lines as it shows.
+/// A page of lines in groups with a card of the one chosen (Pages/Sheet.slview): the character's attributes with what makes up each,
+/// or perks and abilities with which are had, can be learned, and why the others can't. The game's <see cref="SheetSource"/> lays its
+/// lines as it shows.
 /// </summary>
-public sealed class SheetContent : MenuContent
+public sealed partial class SheetContent : MenuContent
 {
-    private static readonly PropertyChangedEventArgs CardChanged = new PropertyChangedEventArgs(nameof(Card));
-
     private readonly SheetSource _source;
-    private readonly UICommand _act;
     private string _heading = string.Empty;
     private SheetLine? _card;
-    private object? _focused;
 
     public SheetContent(SheetSource source)
     {
         _source = source;
-        _act = new UICommand(Act);
     }
 
-    public ObservableCollection<SheetLine> Lines { get; } = new ObservableCollection<SheetLine>();
+    public List<SheetLine> Lines { get; } = new List<SheetLine>();
 
-    /// <summary>The line the card tells of; null on an empty page.</summary>
+    /// <summary>The line the card tells of, the one in focus last; null on an empty page.</summary>
     public SheetLine? Card
     {
         get
         {
             return _card;
         }
-    }
-
-    public UICommand ActCommand
-    {
-        get
-        {
-            return _act;
-        }
-    }
-
-    /// <summary>The line in focus, told by the view; it is chosen.</summary>
-    public object? Focused
-    {
-        get
-        {
-            return _focused;
-        }
-
         set
         {
-            _focused = value;
-            SheetLine? line = value as SheetLine;
-            if (line is not null)
+            if (value is null || value == _card)
             {
-                Choose(line);
+                return;
             }
+
+            if (_card is not null)
+            {
+                _card.IsChosen = false;
+            }
+
+            _card = value;
+            value.IsChosen = true;
+            Changed();
         }
     }
 
@@ -76,7 +58,7 @@ public sealed class SheetContent : MenuContent
             _heading = group;
         }
 
-        SheetLine line = new SheetLine(this, subject, heading, name, value);
+        SheetLine line = new SheetLine(subject, heading, name, value);
         Lines.Add(line);
         return line;
     }
@@ -86,24 +68,8 @@ public sealed class SheetContent : MenuContent
         Fill();
     }
 
-    internal void Choose(SheetLine line)
-    {
-        if (_card == line)
-        {
-            return;
-        }
-
-        if (_card is not null)
-        {
-            _card.SetChosen(false);
-        }
-
-        _card = line;
-        line.SetChosen(true);
-        Notify(CardChanged);
-    }
-
-    private void Act()
+    /// <summary>Does what the card's button says, and fills the page again.</summary>
+    public void Act()
     {
         if (_card is null || _card.Action.Length == 0)
         {
@@ -126,21 +92,19 @@ public sealed class SheetContent : MenuContent
         _heading = string.Empty;
         _card = null;
         _source.Fill(this);
+        if (Lines.Count > 0)
+        {
+            Card = Lines[0];
+        }
+
         for (int i = 0; i < Lines.Count; i++)
         {
             if (Lines[i].Subject == chosen)
             {
-                Choose(Lines[i]);
-                return;
+                Card = Lines[i];
             }
         }
 
-        if (Lines.Count > 0)
-        {
-            Choose(Lines[0]);
-            return;
-        }
-
-        Notify(CardChanged);
+        Changed();
     }
 }

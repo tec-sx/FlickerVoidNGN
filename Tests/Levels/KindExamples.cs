@@ -59,6 +59,7 @@ public static class KindExamples
         new KindExample("solid", "{ \"points\": [[0, 0, 0], [1, 0, 0], [0, 0, 1], [0, 1, 0]], \"faces\": [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]], \"obstacle\": false }"),
         new KindExample("solid", "{ \"file\": \"Solids/Wedge.slsolid\", \"body\": \"none\" }"),
         new KindExample("meshLook", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"flags\": [ \"uncut\", \"greyed\" ], \"visible\": false, \"layer\": 3 }"),
+        new KindExample("screen", "{ \"view\": \"Signs/Open.slview\", \"size\": [2, 1], \"density\": 120, \"material\": \"Engine/Rendering/Materials/Brass.slmat\", \"pointer\": true }"),
         new KindExample("instanceBatch", "{ \"mesh\": \"Kits/Creatures/Biped/Person.glb\", \"materials\": [ \"Engine/Rendering/Materials/Brass.slmat\" ], \"minScale\": 0.8, \"maxScale\": 1.2, \"visible\": false, \"layer\": 3, \"copies\": [ [1, 2, 3, 90, 0.6, 2, 40], [4, 5, 6, 45, 1, 1, 200] ] }"),
         new KindExample("touches", "{ \"radius\": 0.45 }"),
         new KindExample("pointLight", "{ \"color\": [1, 0.8, 0.6], \"intensity\": 4, \"range\": 6, \"sourceRadius\": 0.07, \"castsShadows\": true, \"on\": false, \"layer\": 3 }"),

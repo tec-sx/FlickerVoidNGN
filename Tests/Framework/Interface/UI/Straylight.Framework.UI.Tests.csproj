@@ -1,8 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <!-- NoesisMemory's tests read the device's memory heaps through Vulkan pointers. -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../../Source/Framework/Interface/UI/Straylight.Framework.UI.csproj" />
     <!-- Views run in a game, the one place the devices, the actions and the interface meet. -->
@@ -12,9 +8,7 @@
     <!-- The stage's drawing tests draw a box as the graphics tests do. -->
     <Compile Include="../../Presentation/Graphics/Boxes.cs" Link="Stages/Boxes.cs" />
   </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="Assets/**" Exclude="Assets/**/*.txt" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
-  </ItemGroup>
-  <!-- Builds the Engine's graphics content (the shaders the interface is laid over the frame with) beside the tests. -->
+  <Import Project="../../../../Source/Straylight.Views.targets" />
+  <!-- Builds the shaders the interface is drawn with beside the tests. -->
   <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

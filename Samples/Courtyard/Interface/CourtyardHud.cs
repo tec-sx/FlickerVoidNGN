@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Straylight.Framework;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Entities;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Texts;
@@ -85,7 +86,7 @@ public sealed class CourtyardHud : GameSystem
         RunsWhilePaused = true;
         if (game.UI is not null)
         {
-            game.UI.Views.AddSource(typeof(CourtyardHud).Assembly, null);
+            game.UI.AddViews(typeof(CourtyardHud).Assembly);
         }
 
         CourtyardTexts.Declare(game.Texts);
@@ -98,7 +99,6 @@ public sealed class CourtyardHud : GameSystem
             _choose[i] = game.Tags.Declare(DialogueKit.ChooseActions[i]);
         }
 
-        kit.AddTemplates("Views/CourtyardTemplates.xaml");
         kit.SetHudPart(HudPartType.TopRight, Waypoint);
         kit.SetHudPart(HudPartType.Bottom, Actions);
         if (inventories is not null)
@@ -127,7 +127,7 @@ public sealed class CourtyardHud : GameSystem
             MapNode = kit.AddHubPage(MapPage, Map);
             if (quests is not null)
             {
-                Map.Journal = new JournalModel(quests, game.Texts);
+                Map.Journal = new JournalModel(quests);
             }
         }
     }
@@ -267,7 +267,7 @@ public sealed class CourtyardHud : GameSystem
         if (talking != _talking)
         {
             _talking = talking;
-            object part = Actions;
+            ViewModel part = Actions;
             if (talking)
             {
                 part = Conversation;

@@ -1,0 +1,11 @@
+.columns { columns: 3 * fill; items: stretch top; }
+.group { margin: 0 44 30 0; }
+.under { fill: $faint; margin: 6 0 0 0; }
+.line { height: 48; line: 0 0 1 0 $rule;
+  .mark { width: 3; fill: $accent; align: left stretch; hidden: true; }
+  .name { font-size: 18; color: $muted; align: left center; margin: 0 0 0 18; wrap: false; }
+  .keys { gap: 6; align: right center; margin: 0 18 0 0; }
+  .waiting { align: right center; margin: 0 18 0 0; }
+  &:focus { fill: $hover; .mark { hidden: false; } .name { color: $tint; } }
+  &.listening { fill: $accent; .name { color: $ink; font-weight: 600; } }
+}

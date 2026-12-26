@@ -236,14 +236,18 @@ public sealed class Game : IDisposable
 
             if (options.Interface && Engine.Input is not null)
             {
-                Input = new ActionManager(Engine.Input, Tags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
+                Input = new ActionManager(Engine.Input, Tags, EntityTags, Texts, Physics, Direction, resources, options.UserBindingsFile, Engine.Log.Category("Input"));
                 Input.Pointer.SetScreen(options.MainView.Width, options.MainView.Height);
                 if (options.InputMap is not null)
                 {
                     Input.LoadMap(options.InputMap);
                 }
 
-                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Lighting, Direction, Texts, Engine.Configuration, Engine.Log.Category("UI"));
+                UI = new UIManager(Graphics, Engine.Graphics, Input, Engine.Input, Entities, Scenes, Components, Transforms, Animation, Lighting, Direction, Texts, resources, Engine.Configuration, Engine.Log.Category("UI"));
+
+                // Known from the start, as modules show less of themselves then.
+                UI.Preview.IsOn = options.View is not null;
+                UI.Preview.HasBackdrop = options.StartScene is null;
             }
             else
             {
@@ -310,6 +314,11 @@ public sealed class Game : IDisposable
             for (int i = 0; i < modules.Length; i++)
             {
                 modules[i].Start(this);
+            }
+
+            if (options.View is not null && UI is not null)
+            {
+                UI.Preview.Open(options.View);
             }
 
             if (options.StartScene is not null)
@@ -506,6 +515,9 @@ public sealed class Game : IDisposable
         {
             UI.Update(unscaled);
             HoldMenuPauses(UI.Menus);
+
+            // A button's press may have unloaded the world, as New game does.
+            RemoveDestroyed();
             Mark("UI");
         }
 

@@ -1,0 +1,2 @@
+.splash { fill: $void; }
+.shade { fill: radial(0.22 0.36, 40% 33%, #060608E6, #060608C0 at 60%, #06060800); }

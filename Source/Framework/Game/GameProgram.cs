@@ -38,6 +38,9 @@ public static class GameProgram
           --picture File.png    no window; draws the run and writes its last frame
           --width N             no window; draws N pixels across, 1920 for a picture
           --check               reads all the content instead of playing, and fails when anything in it is wrong
+          --views               shows the game's views one at a time with their samples instead of playing: the debug page's Views window
+                                lists them, tries them on other screens, sizes and languages, and tells what makes them look so
+          --view Name           the same, from this one: Pages/Items, or Items; with --picture it writes the view alone
           --schemas Folder      writes what an IDE checks and completes the project's files by into .schemas in this folder,
                                 instead of playing
 
@@ -119,6 +122,7 @@ public static class GameProgram
             options.Engine.Graphics.Device.Validation = line.Has("--validation");
         }
 
+        ReadView(line, options);
         if (window)
         {
             PlayInWindow(options);
@@ -129,7 +133,7 @@ public static class GameProgram
         }
 
         ReadStart(line, options);
-        if (!playing)
+        if (!playing || (options.View is not null && line.Read("--scene") is null))
         {
             options.StartScene = null;
         }
@@ -186,7 +190,11 @@ public static class GameProgram
                 drawnFrom = options.FrameLimit - PictureFrames;
             }
 
-            setup.Begin(game);
+            if (options.View is null)
+            {
+                setup.Begin(game);
+            }
+
             Play(game, costs, drawnFrom);
             return Finish(game, setup, options, costs, picture);
         }
@@ -225,6 +233,10 @@ public static class GameProgram
         if (options.FrameLimit == 0)
         {
             options.FrameLimit = HeadlessFrames;
+            if (options.View is not null)
+            {
+                options.FrameLimit = PictureFrames * 2;
+            }
         }
 
         if (width > 0)
@@ -260,6 +272,20 @@ public static class GameProgram
 
         options.FrameLimit = line.ReadInteger("--frames", options.FrameLimit);
         options.Seed = (ulong)line.ReadInteger("--seed", (int)options.Seed);
+    }
+
+    private static void ReadView(CommandLine line, GameOptions options)
+    {
+        if (line.Has("--views"))
+        {
+            options.View = string.Empty;
+        }
+
+        string? view = line.Read("--view");
+        if (view is not null)
+        {
+            options.View = view;
+        }
     }
 
     // In a window every part is made that declares CVars, so a name that is left is a mistake.
@@ -330,7 +356,12 @@ public static class GameProgram
 
     private static int Finish(Game game, GameSetup setup, GameOptions options, FrameCosts? costs, string? picture)
     {
-        int code = setup.Finish(game);
+        int code = 0;
+        if (options.View is null)
+        {
+            code = setup.Finish(game);
+        }
+
         if (costs is not null)
         {
             RenderProfile? renderer = null;
@@ -349,7 +380,7 @@ public static class GameProgram
         }
 
         // What a run was given for itself alone is not the player's to keep.
-        if (options.Engine.UserSettingsFile is not null && options.Engine.RunSettings.Length == 0)
+        if (options.Engine.UserSettingsFile is not null && options.Engine.RunSettings.Length == 0 && options.View is null)
         {
             KeepPlayerSettings(game.Engine.Configuration, game.Engine.Resources);
         }

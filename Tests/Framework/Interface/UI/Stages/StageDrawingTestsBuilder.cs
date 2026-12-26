@@ -1,14 +1,14 @@
 using System.Numerics;
 using Straylight.Engine.Graphics.Meshes;
 using Straylight.Framework.Graphics.Tests;
+using Straylight.Framework.Painting.Shapes;
 using Straylight.Framework.UI.Stages;
 using Straylight.Framework.UI.Tests.Drawing;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Stages;
 
 /// <summary>
-/// A game drawing a 64 by 64 main view, its interface a red screen with a stage view over its left half (32 by 64 pixels), showing
+/// A game drawing a 64 by 64 main view, its interface a red screen with a stage over its left half (32 by 64 pixels), showing
 /// a stage on layer 3: a metre box seen from the front through an orthographic camera 2 m high, so the box fills the stage's width
 /// and the middle half of its height.
 /// </summary>
@@ -28,16 +28,12 @@ public sealed class StageDrawingTestsBuilder : IDisposable
         }
         """;
 
-    private const string Xaml = "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
-        + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
-        + "xmlns:ui=\"clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI\" Background=\"Red\">"
-        + "<ui:StageView x:Name=\"Stage\" Stage=\"{Binding Stage}\" Width=\"32\" HorizontalAlignment=\"Left\" /></Grid>";
-
     public UIPassTestsBuilder Drawing { get; } = new UIPassTestsBuilder();
 
     public Stage Stage { get; private set; } = null!;
 
-    public View View { get; private set; } = null!;
+    /// <summary>Says whether the stage is seen and how wide.</summary>
+    public StagedModel View { get; private set; } = null!;
 
     /// <summary>Starts the game, makes the stage and shows it.</summary>
     public Stage Build()
@@ -46,8 +42,8 @@ public sealed class StageDrawingTestsBuilder : IDisposable
         Drawing.Files.Add(MeshTable.GetBuiltPath(Model), BoxBytes());
         Drawing.Build();
         Stage = Drawing.UI.Stages.Create(Path, new StageDescription(Layer));
-        StageListTestsBuilder.StageModel model = new StageListTestsBuilder.StageModel(Stage);
-        View = Drawing.Show(Xaml, model);
+        View = new StagedModel(Stage, 0, 0, 32, UIPassTestsBuilder.Size, new PaintColor(255, 0, 0, 255));
+        Drawing.Show(View);
         return Stage;
     }
 

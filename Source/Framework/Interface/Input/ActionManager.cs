@@ -110,6 +110,7 @@ public sealed class ActionManager : IDisposable
     public ActionManager(
         InputManager input,
         TagRegistry tags,
+        TagTable entityTags,
         TextManager texts,
         PhysicsManager? physics,
         DirectionManager? direction,
@@ -153,7 +154,7 @@ public sealed class ActionManager : IDisposable
         _fresh = Array.Empty<ulong>();
         _events = new ActionEvent[32];
         _waitingKeys = new ulong[KeyWords];
-        Pointer = new Pointer(input, physics, direction);
+        Pointer = new Pointer(input, entityTags, physics, direction);
         Bindings = new UserBindings(this, tags, resources, userBindingsFile);
         Hints = new KeyHints(this, input, texts);
         InputNames.Declare(texts);

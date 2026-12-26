@@ -1,0 +1,16 @@
+<!-- The action bar's part: what the player points at and its kind at the left, its offers in the middle with their keys, why one can't be
+     done and a hold's or a mash's progress; the keys of driving in their place while the player drives. -->
+<Box model="ActionsModel" visible="{IsPointing}">
+  <Row class="pointed"><Text class="title" text="{Prompt.Title}" /><Text class="label kind" text="{Prompt.Kind}" /></Row>
+  <Row class="offers">
+    <Each in="{Prompt.Offers}">
+      <Row class="offer" class.shut="{!IsAvailable}" visible="{IsShown}">
+        <Each in="{Keys}"><KeyCap label="{.}" /></Each>
+        <Text class="strong name" text="{Name}" />
+        <Show model="{Odds}" />
+        <Text class="index why" text="{LockedReason}" visible="{LockedReason}" />
+        <Meter class="progress" share="{Progress}" visible="{Progress}" />
+      </Row>
+    </Each>
+  </Row>
+</Box>

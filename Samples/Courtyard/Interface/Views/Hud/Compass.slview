@@ -1,0 +1,10 @@
+<!-- The compass strip: north, east, south and west and the markers in sight, each where its bearing falls; the waypoint in the accent. -->
+<Box class="compass" model="CompassModel">
+  <Each in="{Marks}">
+    <Box class="mark" x="{X}" hidden="{!IsShown}">
+      <Text class="index way" text="{Letter}" visible="{Letter}" />
+      <Shape class="waypoint" path="M 8,0 L 16,10 L 8,20 L 0,10 Z" visible="{IsTracked}" />
+      <Box class="place" visible="{IsPlace}" />
+    </Box>
+  </Each>
+</Box>

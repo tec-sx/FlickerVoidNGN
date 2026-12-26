@@ -1,0 +1,18 @@
+<!-- The waypoint panel at the HUD's top right: the minimap, the waypoint and how far it is, and the tracked quest's next step. -->
+<Column model="WaypointPanel">
+  <Show class="map" model="{Minimap}" visible="{Minimap.IsVisible}" />
+  <Column visible="{HasTracked}">
+    <Box class="rule" />
+    <Text class="label" text="@Interface.Hud.Tracked" />
+    <Text class="heading name" text="{TrackedName}" />
+    <Text class="muted" text="{Metres} m" />
+  </Column>
+  <Column visible="{HasQuest}">
+    <Box class="rule" />
+    <Text class="label quest" text="{QuestName}" />
+    <Row class="next">
+      <Shape class="sign" path="M 4,0 L 8,4 L 4,8 L 0,4 Z" />
+      <Text class="step" text="{QuestStep}" />
+    </Row>
+  </Column>
+</Column>

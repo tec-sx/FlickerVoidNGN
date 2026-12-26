@@ -7,7 +7,6 @@ using Straylight.Editor.Game;
 
 namespace Straylight.Editor.Core.Tests.Inspector;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class ComponentViewModelTests : IDisposable
 {
     private readonly ComponentViewModelTestsBuilder _builder = new ComponentViewModelTestsBuilder();

@@ -8,7 +8,6 @@ using Straylight.Editor.Core.Scenes;
 
 namespace Straylight.Editor.Core.Tests.Music;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class MusicAreaLabelsTests : IDisposable
 {
     private readonly ListenerAreasTestsBuilder _builder = new ListenerAreasTestsBuilder();

@@ -1,22 +1,15 @@
 using System.Collections.Generic;
-using System.ComponentModel;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Elements.Models;
 using Straylight.Kits.Interface.Menus;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>
-/// The courtyard's action bar while a conversation goes on (Views/Hud/ConversationView.xaml): who speaks and the line, with the key
+/// The courtyard's action bar while a conversation goes on (Hud/Conversation.slview): who speaks and the line, with the key
 /// that goes on, or the options with their keys; the key that leaves at the right.
 /// </summary>
-public sealed class ConversationPanel : Model
+public sealed partial class ConversationPanel : ViewModel
 {
-    private static readonly PropertyChangedEventArgs SpeakerChanged = new PropertyChangedEventArgs(nameof(Speaker));
-    private static readonly PropertyChangedEventArgs LineChanged = new PropertyChangedEventArgs(nameof(Line));
-    private static readonly PropertyChangedEventArgs HasLineChanged = new PropertyChangedEventArgs(nameof(HasLine));
-    private static readonly PropertyChangedEventArgs WaitsChanged = new PropertyChangedEventArgs(nameof(Waits));
-    private static readonly PropertyChangedEventArgs HasChoicesChanged = new PropertyChangedEventArgs(nameof(HasChoices));
-
     private readonly List<ChoiceSlot> _choices = new List<ChoiceSlot>();
     private string _speaker = string.Empty;
     private string _line = string.Empty;
@@ -89,20 +82,20 @@ public sealed class ConversationPanel : Model
 
     internal void ShowLine(string speaker, string line, bool waits)
     {
-        Set(ref _speaker, speaker, SpeakerChanged);
-        Set(ref _line, line, LineChanged);
-        Set(ref _hasLine, true, HasLineChanged);
-        Set(ref _waits, waits, WaitsChanged);
+        Set(ref _speaker, speaker);
+        Set(ref _line, line);
+        Set(ref _hasLine, true);
+        Set(ref _waits, waits);
     }
 
     internal void HideLine()
     {
-        Set(ref _hasLine, false, HasLineChanged);
-        Set(ref _waits, false, WaitsChanged);
+        Set(ref _hasLine, false);
+        Set(ref _waits, false);
     }
 
     internal void SetHasChoices(bool hasChoices)
     {
-        Set(ref _hasChoices, hasChoices, HasChoicesChanged);
+        Set(ref _hasChoices, hasChoices);
     }
 }

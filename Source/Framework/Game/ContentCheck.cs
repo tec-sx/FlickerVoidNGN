@@ -14,8 +14,8 @@ namespace Straylight.Framework;
 
 /// <summary>
 /// Reads all of a game's content once, as a build or a test does before anyone plays it: beside the data, read as the game was made,
-/// it loads every scene, spawns every template and reads every other file the parts and the modules read
-/// (<see cref="GameModule.Check"/>), named by a scene or not.
+/// it loads every scene, spawns every template, shows every view with its sample and reads every other file the parts and the modules
+/// read (<see cref="GameModule.Check"/>), named by a scene or not.
 /// </summary>
 public static class ContentCheck
 {
@@ -38,7 +38,13 @@ public static class ContentCheck
         // Into the last scene, which takes the copies as the game's own would.
         int templates = CheckAll(game, TemplateExtension, log);
         int others = CheckAll(game, string.Empty, log);
-        log.Write(LogLevel.Information, scenes + " scenes, " + templates + " templates and " + others + " other files were read.");
+        int views = 0;
+        if (game.UI is not null)
+        {
+            views = game.UI.CheckViews();
+        }
+
+        log.Write(LogLevel.Information, scenes + " scenes, " + templates + " templates, " + views + " views and " + others + " other files were read.");
         return game.Engine.Log.Problems;
     }
 

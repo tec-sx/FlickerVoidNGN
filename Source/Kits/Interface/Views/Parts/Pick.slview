@@ -1,0 +1,6 @@
+<!-- A choice among a few: its name between two arrows, a slider of whole steps, so left and right change it at once. -->
+<Slider class="pick" value="{$value}" least="0" most="{$most}" step="1">
+  <Arrow class="back" part="less" icon="Line.Left" />
+  <Text text="{$label}" />
+  <Arrow class="on" part="more" icon="Line.Right" />
+</Slider>

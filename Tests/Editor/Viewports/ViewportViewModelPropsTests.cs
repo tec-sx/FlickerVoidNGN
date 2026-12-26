@@ -21,7 +21,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 namespace Straylight.Editor.Tests.Viewports;
 
 /// <summary>Props in Greybox: the Add menu's pictures, one made of shapes, loose ones let fall, and the inspector's card.</summary>
-[Collection(GameCollection.Name)]
 public sealed class ViewportViewModelPropsTests : IDisposable
 {
     private const string Floor = "{ \"id\": \"0000000000000002\", \"name\": \"Floor\", \"transform\": { \"position\": [0, -1, 0] }, \"solid\": { \"box\": [20, 1, 20] } }";

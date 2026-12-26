@@ -7,7 +7,6 @@ using Straylight.Engine.Graphics.Materials;
 
 namespace Straylight.Editor.Tests.Materials;
 
-[Collection(GameCollection.Name)]
 public sealed class MaterialPreviewTests : IDisposable
 {
     private const int Size = 32;

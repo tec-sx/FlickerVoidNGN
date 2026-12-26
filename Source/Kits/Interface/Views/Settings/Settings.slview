@@ -1,0 +1,41 @@
+<!-- A part of the settings: its groups of rows at the left and, at the right, the card telling of the row in focus, what it does, what it
+     costs, what it needs and the game without it. A row is a switch, a choice or an amount, which left and right change at once. -->
+<Row class="settings" model="SettingsContent">
+  <Column class="groups">
+    <Each in="{Groups}">
+      <Column class="group" focused="{^Card}">
+        <Text class="label" text="{Title}" />
+        <Box class="rule under" />
+        <Each in="{Lines}">
+          <Box class="line" enabled="{IsEnabled}">
+            <Box class="mark" />
+            <Text class="name" text="{Row.Name}" />
+            <Row class="set">
+              <Switch value="{Row.Value}" visible="{Row.IsSwitch}" />
+              <Pick value="{Row.Value}" most="{Row.Maximum}" label="{Row.ValueText}" visible="{Row.IsChoice}" />
+              <Text class="now" text="{Row.ValueText}" visible="{Row.IsAmount}" />
+              <Amount value="{Row.Value}" least="{Row.Minimum}" most="{Row.Maximum}" step="{Row.Step}" visible="{Row.IsAmount}" />
+            </Row>
+          </Box>
+        </Each>
+      </Column>
+    </Each>
+  </Column>
+  <Column class="card" visible="{Card}">
+    <Text class="label" text="@Interface.Settings.Setting" />
+    <HudFrame padding="18 22">
+      <Column>
+        <Text class="title" text="{Card.Row.Name}" />
+        <Text class="about" text="{Card.Row.About}" />
+        <Box class="rule" />
+        <Row class="cost" visible="{Card.CostLine}">
+          <Text class="label" text="@Interface.Settings.Cost" />
+          <Box class="marks"><Box class="marked" width="{Card.Cost:0}" /></Box>
+          <Text class="is" text="{Card.CostLine}" />
+        </Row>
+        <Fact label="@Interface.Settings.Needs" value="{Card.Needs}" visible="{Card.Needs}" />
+        <Fact label="@Interface.Settings.Without" value="{Card.Without}" visible="{Card.Without}" />
+      </Column>
+    </HudFrame>
+  </Column>
+</Row>

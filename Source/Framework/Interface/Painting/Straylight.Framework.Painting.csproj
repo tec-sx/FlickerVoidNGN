@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../Engine/Services/Straylight.Engine.Services.csproj" />
+    <ProjectReference Include="../../../Engine/Graphics/Straylight.Engine.Graphics.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The elements' tests look at the shapes they paint. -->
+    <InternalsVisibleTo Include="Straylight.Framework.Elements.Tests" />
+  </ItemGroup>
+</Project>

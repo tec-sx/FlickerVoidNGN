@@ -17,7 +17,6 @@ public sealed class SettingRowTests
         row.Increase();
 
         row.Kind.Should().Be(SettingKindType.Switch);
-        row.IsSwitch.Should().BeTrue();
         vsync.Boolean.Should().BeFalse();
         row.IsOn.Should().BeFalse();
         row.IsDefault.Should().BeFalse();
@@ -38,10 +37,10 @@ public sealed class SettingRowTests
         row.Kind.Should().Be(SettingKindType.Choice);
         mode.Integer.Should().Be((int)SettingRowTestsBuilder.WindowModeType.FullScreen);
         row.Choice.Should().Be(2);
-        row.ValueText.Should().Be("Full screen");
+        row.ValueText.Text.Should().Be("Full screen");
         row.Increase();
-        row.ValueText.Should().Be("Windowed");
-        row.Choices.Count.Should().Be(3);
+        row.ValueText.Text.Should().Be("Windowed");
+        row.ChoiceCount.Should().Be(3);
     }
 
     [Fact]
@@ -55,7 +54,7 @@ public sealed class SettingRowTests
         row.Increase();
 
         culture.Text.Should().Be("fr");
-        row.ValueText.Should().Be("Français");
+        row.ValueText.Text.Should().Be("Français");
         row.Choice.Should().Be(1);
     }
 
@@ -77,7 +76,7 @@ public sealed class SettingRowTests
         top.Should().Be(1);
         volume.Number.Should().Be(0);
         row.Amount.Should().Be(0);
-        row.ValueText.Should().Be("0");
+        row.ValueText.Text.Should().Be("0");
     }
 
     [Fact]
@@ -91,31 +90,13 @@ public sealed class SettingRowTests
         bool before = row.IsOn;
         row.Refresh();
         bool after = row.IsOn;
-        row.ResetCommand.Execute(null);
+        row.Reset();
 
         before.Should().BeTrue("the row shows what it read last");
         after.Should().BeFalse();
         vsync.Boolean.Should().BeTrue();
         row.IsOn.Should().BeTrue();
         row.IsDefault.Should().BeTrue();
-    }
-
-    [Fact]
-    public void ItsNameAndAboutAreInTheChosenLanguage()
-    {
-        using SettingRowTestsBuilder builder = new SettingRowTestsBuilder();
-        Dictionary<string, string> french = new Dictionary<string, string>();
-        french.Add("Setting.Vsync", "Synchro verticale");
-        builder.Game.Game.Texts.Add(new StringTable("fr", french));
-        SettingRow row = builder.Row(builder.Add(ConfigVariable.CreateBoolean("r.Vsync", "Waits for the screen", true)));
-
-        string english = row.NameText;
-        builder.Game.Game.Engine.Configuration.FindVariable(TextManager.CultureVariable)!.Set("fr");
-        row.Refresh();
-
-        english.Should().Be("Vertical sync");
-        row.NameText.Should().Be("Synchro verticale");
-        row.AboutText.Should().Be("Waits for the screen to draw each frame");
     }
 
     [Fact]

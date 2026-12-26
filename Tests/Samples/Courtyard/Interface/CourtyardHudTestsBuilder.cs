@@ -28,7 +28,7 @@ namespace Straylight.Samples.Courtyard.Tests.Interface;
 /// in front whose offer rings it and which talks (a line, then a choice whose first option starts the quest Ring out, done as
 /// <c>Bell.Rung</c> becomes true); a well ten metres south and an inn twenty metres north on a town map of a hundred metres. Its
 /// map binds Use to E, the hub to Tab, Back to Escape, Accept to Enter, the pages to R and F, and driving to W, A, S, D, Space and E. Disposing it fails the test on any
-/// warning or error logged (NoesisGUI logs a binding to a missing property and a missing resource).
+/// warning or error logged.
 /// </summary>
 public sealed class CourtyardHudTestsBuilder : IDisposable
 {
@@ -270,6 +270,18 @@ public sealed class CourtyardHudTestsBuilder : IDisposable
         Frame();
         _game.Engine.Input!.Events.Add(InputEvent.KeyUp(key));
         Frame();
+    }
+
+    /// <summary>Where the menu is: the titles of the page, section and part shown.</summary>
+    public static string WayOf(Menu menu)
+    {
+        return string.Join(" / ", menu.Way.Select(node => node.Title.Text));
+    }
+
+    /// <summary>Every element the interface shows now, one a line.</summary>
+    public string Drawn()
+    {
+        return string.Join("\n", _game!.UI!.Screen.Views.Where(view => view.IsVisible).Select(_game.UI.Screen.Describe));
     }
 
     public string Warnings()

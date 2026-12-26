@@ -1,0 +1,15 @@
+.speed { width: 244; }
+.turn { fill: $rule; &.lit { fill: $accent; } }
+.left { align: left center; }
+.right { align: right center; }
+.told { align: center; }
+.number { font-size: 46; }
+.unit { align: bottom; margin: 0 0 10 8; }
+.along { height: 6; }
+.words { margin: 10 0 0 0; }
+.word { color: $faint; align: left; &.lights { color: $cool; } &.back { color: $tint; } &.brake { color: $hot; } }
+.middle { align: center; }
+.end { align: right; }
+.sound { gap: 10; items: center; margin: 8 0 0 0; }
+.plain { width: fill; }
+.stalled { color: $hot; margin: 8 0 0 0; }

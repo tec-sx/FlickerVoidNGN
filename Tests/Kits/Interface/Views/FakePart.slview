@@ -1,0 +1,2 @@
+<!-- The test's part of the HUD. -->
+<Text model="FakePart" text="{Line}" />

@@ -145,7 +145,14 @@ public sealed unsafe class DebugInterface : IDisposable
             Visible = !Visible;
         }
 
-        if (!Visible || width <= 0 || height <= 0)
+        bool isUrgent = false;
+        for (int i = 0; i < _windows.Count; i++)
+        {
+            _windows[i].Update();
+            isUrgent |= _windows[i].IsUrgent && _windows[i].IsOpen;
+        }
+
+        if ((!Visible && !isUrgent) || width <= 0 || height <= 0)
         {
             _hasDrawData = false;
             WantsMouse = false;
@@ -172,12 +179,16 @@ public sealed unsafe class DebugInterface : IDisposable
         }
 
         ImGui.NewFrame();
-        DrawBar();
-        DrawWindows(sizing);
+        if (Visible)
+        {
+            DrawBar();
+        }
+
+        bool takesMouse = DrawWindows(sizing);
         ImGui.Render();
         _drawData = ImGui.GetDrawData();
         _hasDrawData = true;
-        WantsMouse = io.WantCaptureMouse;
+        WantsMouse = io.WantCaptureMouse || takesMouse;
         WantsKeyboard = io.WantTextInput;
         ImGui.SetCurrentContext(previous);
     }
@@ -313,17 +324,36 @@ public sealed unsafe class DebugInterface : IDisposable
         ImGui.EndMainMenuBar();
     }
 
-    private void DrawWindows(ImGuiCond sizing)
+    // Whether one of them takes the mouse.
+    private bool DrawWindows(ImGuiCond sizing)
     {
+        bool takesMouse = false;
         for (int i = 0; i < _windows.Count; i++)
         {
             DebugWindow window = _windows[i];
-            if (!window.IsOpen)
+            if (!window.IsOpen || (!Visible && !window.IsUrgent))
             {
                 continue;
             }
 
             bool open = true;
+            Vector2 place = window.FirstPlace * _scale;
+            if (place != Vector2.Zero)
+            {
+                Vector2 end = ImGui.GetIO().DisplaySize;
+                if (place.X < 0)
+                {
+                    place.X += end.X;
+                }
+
+                if (place.Y < 0)
+                {
+                    place.Y += end.Y;
+                }
+
+                ImGui.SetNextWindowPos(place, sizing);
+            }
+
             ImGui.SetNextWindowSize(window.FirstSize * _scale, sizing);
             if (ImGui.Begin(window.Title, ref open, ImGuiWindowFlags.None))
             {
@@ -332,6 +362,9 @@ public sealed unsafe class DebugInterface : IDisposable
 
             ImGui.End();
             window.IsOpen = open;
+            takesMouse |= open && window.TakesMouse;
         }
+
+        return takesMouse;
     }
 }

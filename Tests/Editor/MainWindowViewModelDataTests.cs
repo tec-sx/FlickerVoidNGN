@@ -10,7 +10,6 @@ using Straylight.Editor.Music.Files;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelDataTests : IDisposable
 {
     private const string Bell = "Audio/Bell.slsound";

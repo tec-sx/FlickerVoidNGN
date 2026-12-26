@@ -1,0 +1,5 @@
+.amount { size: 202 24;
+  .track { height: 4; fill: $faint; align: stretch center; }
+  .fill { height: 4; fill: $tint; align: left center; }
+  .thumb { size: 8 20; fill: $tint; align: left center; }
+}

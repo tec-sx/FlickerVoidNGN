@@ -7,7 +7,6 @@ using Straylight.Extensions.Terrain;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelLandscapeTests : IDisposable
 {
     private const string Head = "Scenes/Room.slterrain";

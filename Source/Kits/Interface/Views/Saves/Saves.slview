@@ -1,0 +1,29 @@
+<!-- LOAD or SAVE: three cards, each a save's picture over its slot and when it was written, where and what it is about, and its time played,
+     or a slot nothing is saved in yet; under them a note, the page's arrows at the left and DELETE and LOAD or SAVE at the right. The
+     card in focus is the one chosen; a click or Enter on it takes it. -->
+<Column class="saves" model="SavesContent" chosen="{Chosen}">
+  <Row class="cards">
+    <Each in="{Cards}">
+      <SlotCard class="card" class.chosen="{IsChosen}" checked="{IsChosen}" press="{Take}" visible="{IsShown}">
+        <Column class="inside">
+          <Box class="picture"><Icon name="Line.Image" /><Picture source="{Picture}" visible="{Picture}" /></Box>
+          <Column class="story">
+            <Box><Chip class="chip" label="{Chip}" /><Text class="index when" text="{When}" /></Box>
+            <Text class="title place" text="{Title}" />
+            <Text class="muted line" text="{Line}" />
+            <Box class="rule" />
+            <Row class="played"><Text class="label" text="@Interface.Saves.Played" visible="{!IsEmpty}" /><Text text="{Played}" /></Row>
+          </Column>
+        </Column>
+      </SlotCard>
+    </Each>
+  </Row>
+  <Text class="muted note" text="{Note}" visible="{Note}" />
+  <Box class="foot">
+    <Show class="turns" model="{Pager}" />
+    <Row class="acts">
+      <Quiet label="@Interface.Saves.Delete" press="{Delete}" enabled="{CanDelete}" />
+      <Primary class="take" label="{ActionLabel}" press="{TakeChosen}" enabled="{CanTake}" />
+    </Row>
+  </Box>
+</Column>

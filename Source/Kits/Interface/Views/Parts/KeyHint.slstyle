@@ -1,0 +1,5 @@
+.hint { gap: 5; items: center;
+  .word { margin: 0 0 0 3; font-weight: 600; font-size: 13; letter-spacing: 154; wrap: false; }
+  &.quiet { color: $muted; .word { margin: 0 0 0 5; } }
+  &.act .word { margin: 0 0 0 5; font-size: 17; letter-spacing: 60; }
+}

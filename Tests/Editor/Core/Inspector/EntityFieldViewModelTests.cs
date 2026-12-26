@@ -8,7 +8,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor.Core.Tests.Inspector;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class EntityFieldViewModelTests : IDisposable
 {
     private readonly EntityFieldViewModelTestsBuilder _builder = new EntityFieldViewModelTestsBuilder();

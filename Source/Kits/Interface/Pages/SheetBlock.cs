@@ -1,9 +1,10 @@
 using System.Collections.Generic;
+using Straylight.Framework.Elements.Models;
 
 namespace Straylight.Kits.Interface.Pages;
 
 /// <summary>A block of a line's card: a question the player has, such as where a number comes from, over the rows that answer it.</summary>
-public sealed class SheetBlock
+public sealed partial class SheetBlock : ViewModel
 {
     internal SheetBlock(string heading)
     {

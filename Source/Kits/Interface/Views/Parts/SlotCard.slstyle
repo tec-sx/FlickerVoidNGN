@@ -1,0 +1,8 @@
+.slot-card { fill: $well;
+  .frame { line: 1 $faint; }
+  .tick { size: 18; hidden: true; }
+  .high { align: left top; margin: -5 0 0 -5; line: 2 0 0 2 $accent; }
+  .low { align: right bottom; margin: 0 -5 -5 0; line: 0 2 2 0 $accent; }
+  &:focus .frame { line: $tint; }
+  &:checked { .frame { line: 2 $accent; } .tick { hidden: false; } }
+}

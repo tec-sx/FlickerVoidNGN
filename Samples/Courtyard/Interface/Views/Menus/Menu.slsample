@@ -1,0 +1,38 @@
+{
+  "ShowsSplash": false,
+  "BarLabel": "PAUSED",
+  "Hints": [
+    { "Keys": [ "Enter" ], "Label": "Choose" },
+    { "Keys": [ "R" ], "Label": "Pages" },
+    { "Keys": [ "Esc" ], "Label": "Back" },
+  ],
+  "Menu": {
+    "Pages": [
+      { "Content": "Title/Flow", "Children": [], "IsEnabled": true, "Title": "GAME" },
+      {
+        "Children": [
+          { "Content": "Pages/Items", "Children": [], "IsEnabled": true, "Title": "ITEMS", "Number": "01" },
+          {
+            "Content": "Pages/Sheet",
+            "Children": [],
+            "IsSelected": true,
+            "IsEnabled": true,
+            "Title": "SHEET",
+            "Number": "02",
+            "Parent": "Menu.Pages[1]",
+          },
+          { "Content": "Pages/Sheet", "Children": [], "IsEnabled": true, "Title": "PERKS", "Number": "03" },
+        ],
+        "Selected": "Children[1]",
+        "IsSelected": true,
+        "IsEnabled": true,
+        "Title": "CHARACTER",
+        "Parent": {},
+      },
+      { "Content": "Pages/Map", "Children": [], "IsEnabled": true, "Title": "MAP" },
+    ],
+    "Page": "Pages[1]",
+    "CanClose": true,
+    "Way": [ "Pages[1]", "Pages[1].Children[1]" ],
+  },
+}

@@ -1,0 +1,5 @@
+<!-- A sign with a button, for the windows about the views. -->
+<Column class="sign">
+  <Text class="words" text="{Words}" />
+  <Button class="ring" press="{Ring}"><Box class="face" /></Button>
+</Column>

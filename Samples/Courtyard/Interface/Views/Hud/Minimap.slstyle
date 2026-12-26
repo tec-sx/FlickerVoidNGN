@@ -1,0 +1,11 @@
+$under: #020414E6;
+
+.minimap { size: 220; }
+.ground { margin: 22; fill: $under; corners: round 88; clip: true; }
+.around { size: 768; align: center; }
+.grid { fill: picture("Images/MapGrid.png", tile 128); opacity: 0.85; }
+.mark { size: 12; align: center; }
+.dot { size: 7; align: center; fill: $tint; line: 1 $under; corners: round 3.5; }
+.waypoint { fill: $accent; line: 1 $under; align: center; }
+.sight { size: 176; align: center; }
+.player { fill: $tint; align: center; }

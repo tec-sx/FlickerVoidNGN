@@ -1,0 +1,2 @@
+<!-- A square with an arrow, either side of what it steps through. -->
+<Box class="arrow"><Icon name="{$icon}" /></Box>

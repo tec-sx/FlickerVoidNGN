@@ -16,7 +16,6 @@ using Straylight.Editor.Viewports;
 
 namespace Straylight.Editor.Tests;
 
-[Collection(GameCollection.Name)]
 public sealed class MainWindowViewModelSettingsSearchTests : IDisposable
 {
     private const string EnvironmentFile = "Light/Yard.slenv";

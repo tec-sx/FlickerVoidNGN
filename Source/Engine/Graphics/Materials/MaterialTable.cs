@@ -161,6 +161,23 @@ public sealed class MaterialTable : IDisposable
         }
 
         MaterialFile read = Parse(file, path);
+        return Take(path, read);
+    }
+
+    /// <summary>
+    /// A material somebody made, an instance of its parent as a file's is: it takes what it leaves from the parent and follows the
+    /// parent's file. Its textures may be ones made in code, by their names, and it is given again after such a texture's
+    /// <see cref="TextureTable.Update"/>. The same name again gives the same material the new values. Throws a <see cref="ResourceException"/> as a file's does.
+    /// </summary>
+    public Material Add(string name, MaterialFile values)
+    {
+        _device.MainThread.Assert();
+        string path = ResourcePath.Normalize(name);
+        return Take(path, values);
+    }
+
+    private Material Take(string path, MaterialFile read)
+    {
         string? problem;
         int row;
         if (_rowOfName.TryGetValue(path, out row))
@@ -393,6 +410,13 @@ public sealed class MaterialTable : IDisposable
                 string? texturePath = paths[index];
                 if (texturePath == null)
                 {
+                    continue;
+                }
+
+                TextureHandle made;
+                if (_textures.TryFind(texturePath, out made))
+                {
+                    textures[index * 2] = _textures.GetIndex(made);
                     continue;
                 }
 

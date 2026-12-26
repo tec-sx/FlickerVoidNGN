@@ -1,0 +1,2 @@
+.bar { width: 12; align: right stretch; fill: linear(90, #00000000, #00000000); }
+.thumb { width: 4; align: center top; fill: $muted; &:hover { fill: $tint; } }

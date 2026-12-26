@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../Source/Framework/Interface/Painting/Straylight.Framework.Painting.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The interface tests' font: Rajdhani, SIL OFL 1.1, its licence beside it there. -->
+    <None Include="../UI/Views/Fonts/Rajdhani-Regular.ttf" Link="Fonts/Rajdhani-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Builds the painting's shaders beside the tests. -->
+  <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
+</Project>

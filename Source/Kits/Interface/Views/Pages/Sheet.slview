@@ -1,0 +1,49 @@
+<!-- A page of lines in groups (attributes, perks, abilities) at the left, each with its number or how it stands and a bar where it has one;
+     at the right the card of the line chosen: what it is, its number and range, its blocks two beside each other (where it comes from,
+     what it is used for, what changes, what lacks), and its button. The line in focus is the one chosen. -->
+<Row class="sheet" model="SheetContent">
+  <ScrollArea class="scroll">
+    <Column class="lines" chosen="{Card}">
+      <Each in="{Lines}">
+        <Text class="label heading" text="{Heading}" visible="{Heading}" />
+        <SlotCard class="line" class.own="{Stand == Own}" class.open="{Stand == Open}" class.shut="{Stand == Shut}" class.plain="{Stand == Plain}" checked="{IsChosen}" first="{IsChosen}">
+          <Text class="strong name" text="{Name}" />
+          <Text class="stands" text="{Value}" />
+          <Meter class="share" share="{Share}" visible="{HasShare}" />
+        </SlotCard>
+      </Each>
+    </Column>
+  </ScrollArea>
+  <HudFrame class="card" padding="26 32 32 32" visible="{Card}">
+    <Column>
+      <Box>
+        <Column class="told">
+          <Text class="title" text="{Card.Name}" />
+          <Text class="about" text="{Card.Description}" visible="{Card.Description}" />
+        </Column>
+        <Row class="number" visible="{Card.Stand == Plain}"><Text class="display" text="{Card.Value}" /><Text class="label limit" text="{Card.Limit}" /></Row>
+        <Chip class="chip" class.own="{Card.Stand == Own}" class.open="{Card.Stand == Open}" label="{Card.Value}" visible="{Card.Stand != Plain}" />
+      </Box>
+      <Meter class="bar" share="{Card.Share}" visible="{Card.HasShare}" />
+      <Text class="reason" text="{Card.Reason}" visible="{Card.Reason}" />
+      <Grid class="blocks">
+        <Each in="{Card.Blocks}">
+          <Column class="block">
+            <Text class="label" text="{Heading}" />
+            <Box class="rule under" />
+            <Each in="{Parts}">
+              <Row class="part" class.under="{IsUnder}" class.own="{Stand == Own}" class.open="{Stand == Open}" class.shut="{Stand == Shut}" class.short="{Stand == Short}">
+                <Text class="named" text="{Name}" />
+                <Text class="label word" text="{Note}" />
+                <Text class="before" text="{Before}" visible="{Before}" />
+                <Icon name="Line.Right" visible="{Before}" />
+                <Text class="amount" text="{Value}" />
+              </Row>
+            </Each>
+          </Column>
+        </Each>
+      </Grid>
+      <Primary class="act" label="{Card.Action}" press="{Act}" visible="{Card.Action}" />
+    </Column>
+  </HudFrame>
+</Row>

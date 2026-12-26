@@ -290,8 +290,7 @@ public sealed class ReportSystem : GameSystem
                 bell = "at " + place.Position.X.ToString("0", CultureInfo.InvariantCulture) + ", " + place.Position.Y.ToString("0", CultureInfo.InvariantCulture);
             }
 
-            Stage stage = _yard.Interface.Stage;
-            Console.WriteLine("Interface: " + shown.Layers + " layers, the bell's marker " + bell + " in the layout; " + shown.StagesShown + " of " + shown.Stages + " stage shown, " + stage.Width + " by " + stage.Height + " pixels");
+            Console.WriteLine("Interface: " + shown.Views + " views, the bell's marker " + bell + " in the layout; " + shown.StagesShown + " of " + shown.Stages + " stage shown");
         }
     }
 

@@ -24,7 +24,6 @@ public static class PixelFormatExtensions
             case PixelFormat.Rg16Float:
             case PixelFormat.Depth32Float:
             case PixelFormat.R32Float:
-            case PixelFormat.Depth24UNormStencil8:
             case PixelFormat.Bgra8UNorm:
             case PixelFormat.Bgra8UNormSrgb:
                 return 4;
@@ -75,12 +74,7 @@ public static class PixelFormatExtensions
 
     public static bool IsDepth(this PixelFormat format)
     {
-        return format == PixelFormat.Depth32Float || format == PixelFormat.Depth16UNorm || format.HasStencil();
-    }
-
-    public static bool HasStencil(this PixelFormat format)
-    {
-        return format == PixelFormat.Depth24UNormStencil8 || format == PixelFormat.Depth32FloatStencil8;
+        return format == PixelFormat.Depth32Float || format == PixelFormat.Depth16UNorm;
     }
 
     /// <summary>Whether the format stores display colours, which the GPU makes linear as it reads them and back as it writes them.</summary>

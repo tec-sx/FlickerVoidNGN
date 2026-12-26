@@ -12,7 +12,6 @@ using Xunit;
 namespace Straylight.Editor.Core.Tests.Architect;
 
 /// <summary>Storeys, stairs, holes and roofs made with the mouse in the hall of <see cref="ArchitectModeTestsBuilder"/>.</summary>
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class ArchitectModeStoreysTests : IDisposable
 {
     private const int Width = ArchitectModeTestsBuilder.Width;

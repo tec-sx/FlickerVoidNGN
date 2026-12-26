@@ -5,7 +5,6 @@ using Straylight.Editor.Game;
 
 namespace Straylight.Editor.Tests.Game;
 
-[Collection(GameCollection.Name)]
 public sealed class PlantPreviewTests : IDisposable
 {
     private const string Round = "{ \"habit\": \"round\" }";

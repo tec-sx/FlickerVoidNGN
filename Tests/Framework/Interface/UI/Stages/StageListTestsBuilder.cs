@@ -1,16 +1,15 @@
 using System.Numerics;
 using Straylight.Engine.Input;
 using Straylight.Framework.Entities;
-using Straylight.Framework.UI.Controls;
+using Straylight.Framework.Painting.Shapes;
 using Straylight.Framework.UI.Stages;
-using Straylight.Framework.UI.Views;
 
 namespace Straylight.Framework.UI.Tests.Stages;
 
 /// <summary>
 /// A game with an interface and no window, its screen 1280 by 720 showing the 1920 by 1080 layout at two thirds, and a stage of
 /// <see cref="Scene"/> on layer 3: a camera, a turntable turning 90 degrees a second and a fifth of a degree a unit dragged, and a
-/// crate on it. <see cref="ShowView"/> shows it in a stage view 600 by 300 units at 300, 150, so 400 by 200 pixels at 200, 100.
+/// crate on it. <see cref="ShowView"/> shows it in a view 600 by 300 units at 300, 150, so 400 by 200 pixels at 200, 100.
 /// </summary>
 public sealed class StageListTestsBuilder : IDisposable
 {
@@ -27,15 +26,9 @@ public sealed class StageListTestsBuilder : IDisposable
         }
         """;
 
-    private const string Xaml = "<Canvas " + Namespaces + ">"
-        + "<ui:StageView x:Name=\"Stage\" Stage=\"{Binding Stage}\" Canvas.Left=\"300\" Canvas.Top=\"150\" Width=\"600\" Height=\"300\" />"
-        + "</Canvas>";
-
-    private const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
-        + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
-        + "xmlns:ui=\"clr-namespace:Straylight.Framework.UI.Controls;assembly=Straylight.Framework.UI\"";
-
     private bool _built;
+
+    public Straylight.Framework.Elements.View View { get; private set; } = null!;
 
     public UIManagerTestsBuilder Game { get; } = new UIManagerTestsBuilder();
 
@@ -73,18 +66,12 @@ public sealed class StageListTestsBuilder : IDisposable
         Game.Build();
     }
 
-    /// <summary>Shows the stage in a stage view over the screen; the element is the view's <c>Stage</c>.</summary>
-    public View ShowView(Stage stage)
+    /// <summary>Shows the stage over the screen; the model says whether it is seen and how wide.</summary>
+    public StagedModel ShowView(Stage stage)
     {
-        StageModel model = new StageModel(stage);
-        View view = Game.UI.Views.Parse(Xaml, model);
-        Game.UI.Layers.Add(view, 0);
-        return view;
-    }
-
-    public static StageView FindView(View view)
-    {
-        return UIManagerTestsBuilder.Find<StageView>(view, "Stage");
+        StagedModel model = new StagedModel(stage, 300, 150, 600, 300, PaintColor.Clear);
+        View = Game.Show(model);
+        return model;
     }
 
     public Entity Find(Stage stage, ulong id)
@@ -126,15 +113,5 @@ public sealed class StageListTestsBuilder : IDisposable
     public void Dispose()
     {
         Game.Dispose();
-    }
-
-    public sealed class StageModel
-    {
-        public StageModel(Stage stage)
-        {
-            Stage = stage;
-        }
-
-        public Stage Stage { get; }
     }
 }

@@ -1,0 +1,9 @@
+.section-tab { height: 44;
+  .names { align: center; gap: 10; items: center; }
+  .index { margin: 3 0 0 0; }
+  .section { color: $muted; }
+  .slab { height: 3; align: bottom; fill: $accent; hidden: true; }
+  &:focus .section { color: $tint; }
+  &:checked { .section { color: $tint; } .index { color: $accent; } .slab { hidden: false; } }
+  &:disabled .section { color: $faint; }
+}

@@ -3,8 +3,8 @@
     Builds content for a game: each StraylightContent item is a source folder, built by the engine's builder into
     obj/Content/<OutputFolder> and copied to the output and publish folders under Content/<OutputFolder>.
     Example: <StraylightContent Include="Content" />, or <StraylightContent Include="../Shared" OutputFolder="Shared" />.
-    The shaders and content of the engine modules the project references are added as Content/Engine/<module>, and the content of
-    the extensions and kits it references as Content/Extensions/<name> and Content/Kits/<name>. They are built once for every
+    The shaders and content of the engine modules the project references are added as Content/Engine/<module>, those of the Framework's
+    modules as Content/Framework/<module>, and the content of the extensions and kits it references as Content/Extensions/<name> and Content/Kits/<name>. They are built once for every
     project and game on this engine, into the engine's artifacts/content (SharedContent.proj).
     The output folder also gets the build caches and a manifest (.content-build) naming the builder and the source folders,
     so the running game keeps them built (ContentBuildProcess); publish folders get neither.
@@ -22,6 +22,7 @@
     <!-- The Straylight Engine's graphics content goes to the same folder as the old renderer's, so content naming Engine/Rendering
          keeps its paths; a program references one engine or the other. -->
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Engine/Graphics/Content" Assembly="Straylight.Engine.Graphics" OutputFolder="Engine/Rendering" />
+    <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Framework/Interface/Painting/Content" Assembly="Straylight.Framework.Painting" OutputFolder="Framework/Painting" />
     <!-- An extension's content goes to Extensions/<Name> and a kit's to Kits/<Name>, for a program that references it. -->
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/Interface/Debug/Content" Assembly="Straylight.Extensions.Debug" OutputFolder="Extensions/Debug" />
     <StraylightEngineContent Include="$(MSBuildThisFileDirectory)../../Extensions/World/Architect/Content" Assembly="Straylight.Extensions.Architect" OutputFolder="Extensions/Architect" />

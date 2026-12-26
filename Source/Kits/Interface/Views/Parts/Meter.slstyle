@@ -1,0 +1,1 @@
+.meter { height: 4; fill: $faint; .full { fill: $accent; align: left stretch; } &.plain .full { fill: $tint; } }

@@ -1,0 +1,37 @@
+.sheet { items: stretch top; }
+.scroll { width: 722; height: 100%; }
+.lines { padding: 6 28 6 0; gap: 8; }
+.heading { font: Rajdhani; margin: 10 0 0 0; }
+.line { height: 50;
+  .name { align: left center; margin: 0 140 0 18; trim: true; }
+  .stands { align: right center; margin: 0 18 0 0; font-weight: 600; font-size: 13; letter-spacing: 154; color: $muted; }
+  .share { height: 3; align: stretch bottom; }
+  &.plain .stands { font-size: 20; letter-spacing: 0; color: $tint; }
+  &.own .stands { color: $accent; }
+  &.open .stands { color: $cool; }
+  &.shut { .stands { color: $faint; } .name { color: $muted; } }
+}
+.card { width: fill; margin: 49 3 3 41;
+  .told { margin: 0 220 0 0; }
+  .about { color: $muted; margin: 6 0 0 0; }
+  .number { align: right top; gap: 12; }
+  .limit { align: bottom; margin: 0 0 9 0; wrap: false; }
+  .chip { align: right top; margin: 4 0 0 0; &.own { color: $accent; } &.open { color: $cool; } }
+  .bar { height: 6; margin: 18 0 0 0; }
+  .reason { color: $hot; margin: 10 0 0 0; }
+  .act { min-width: 180; align: left; margin: 28 0 0 0; }
+}
+.blocks { columns: 2 * fill; gap: 48 0; }
+.block { margin: 30 0 0 0; .under { fill: $faint; margin: 6 0 0 0; } }
+.part { height: 38; items: center; line: 0 0 1 0 $tint 8%; font-size: 19;
+  Text { font-size: 19; wrap: false; }
+  .word { width: fill; font-size: 11; margin: 2 12 0 12; color: $faint; }
+  .before { color: $muted; }
+  Icon { size: 14; margin: 0 10; opacity: 0.6; }
+  .amount { font-weight: 600; }
+  &.under { margin: 0 0 0 20; .named { color: $muted; } }
+  &.own .amount { color: $accent; }
+  &.open .word { color: $cool; }
+  &.shut { .named { color: $faint; } .amount { color: $faint; } }
+  &.short .amount { color: $hot; }
+}

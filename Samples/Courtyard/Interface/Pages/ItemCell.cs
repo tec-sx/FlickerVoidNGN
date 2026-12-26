@@ -1,32 +1,18 @@
-using System.ComponentModel;
-using Straylight.Framework.UI;
-using Straylight.Kits.Interface;
+using System.Globalization;
+using Straylight.Framework.Elements.Models;
+using Straylight.Framework.Texts;
 using Straylight.Kits.Inventory.Items;
 
 namespace Straylight.Samples.Courtyard.Interface.Pages;
 
-/// <summary>A cell of the ITEMS grid: a carried stack's picture or name and how many, or nothing; Enter on it uses the item.</summary>
-public sealed class ItemCell : Model
+/// <summary>A cell of the ITEMS grid and, chosen, its card: a carried stack's item and how many, or nothing.</summary>
+public sealed partial class ItemCell : ViewModel
 {
-    private static readonly PropertyChangedEventArgs PictureChanged = new PropertyChangedEventArgs(nameof(Picture));
-    private static readonly PropertyChangedEventArgs NameChanged = new PropertyChangedEventArgs(nameof(Name));
-    private static readonly PropertyChangedEventArgs QuantityChanged = new PropertyChangedEventArgs(nameof(Quantity));
-    private static readonly PropertyChangedEventArgs SelectedChanged = new PropertyChangedEventArgs(nameof(IsSelected));
-    private static readonly PropertyChangedEventArgs EmptyChanged = new PropertyChangedEventArgs(nameof(IsEmpty));
-
-    private readonly ItemsContent _page;
     private ItemDefinition? _item;
-    private string _picture = string.Empty;
-    private string _name = string.Empty;
+    private string _category = string.Empty;
     private string _quantity = string.Empty;
-    private bool _selected;
-    private bool _empty = true;
-
-    public ItemCell(ItemsContent page)
-    {
-        _page = page;
-        ActCommand = new UICommand(Act);
-    }
+    private bool _isWorn;
+    private bool _isSelected;
 
     public ItemDefinition? Item
     {
@@ -36,22 +22,64 @@ public sealed class ItemCell : Model
         }
     }
 
+    public bool IsEmpty
+    {
+        get
+        {
+            return _item is null;
+        }
+    }
+
+    /// <summary>The icon's name, or empty for an item with none.</summary>
     public string Picture
     {
         get
         {
-            return _picture;
+            if (_item is null || _item.Icon is null)
+            {
+                return string.Empty;
+            }
+
+            return _item.Icon;
         }
     }
 
-    public string Name
+    public LocalizedText Name
     {
         get
         {
-            return _name;
+            if (_item is null)
+            {
+                return LocalizedText.Empty;
+            }
+
+            return _item.Name;
         }
     }
 
+    public LocalizedText Description
+    {
+        get
+        {
+            if (_item is null)
+            {
+                return LocalizedText.Empty;
+            }
+
+            return _item.Description;
+        }
+    }
+
+    /// <summary>Its kind in capitals.</summary>
+    public string Category
+    {
+        get
+        {
+            return _category;
+        }
+    }
+
+    /// <summary>How many, where there is more than one.</summary>
     public string Quantity
     {
         get
@@ -60,11 +88,72 @@ public sealed class ItemCell : Model
         }
     }
 
-    public bool IsEmpty
+    public float Weight
     {
         get
         {
-            return _empty;
+            if (_item is null)
+            {
+                return 0;
+            }
+
+            return _item.Weight;
+        }
+    }
+
+    public int Worth
+    {
+        get
+        {
+            if (_item is null)
+            {
+                return 0;
+            }
+
+            return _item.Value;
+        }
+    }
+
+    /// <summary>What using it does to it.</summary>
+    public LocalizedText Does
+    {
+        get
+        {
+            if (_item is null || !_item.Consumed)
+            {
+                return LocalizedText.Empty;
+            }
+
+            return CourtyardTexts.UsedUp;
+        }
+    }
+
+    public bool CanUse
+    {
+        get
+        {
+            return _item is not null && _item.UseEffects.Effects.Length > 0;
+        }
+    }
+
+    public bool CanWear
+    {
+        get
+        {
+            return _item is not null && !_item.Slot.IsNone;
+        }
+    }
+
+    public LocalizedText WearLabel
+    {
+        get
+        {
+            if (_isWorn)
+            {
+                return CourtyardTexts.TakeOff;
+            }
+
+            return CourtyardTexts.Wear;
         }
     }
 
@@ -72,52 +161,32 @@ public sealed class ItemCell : Model
     {
         get
         {
-            return _selected;
+            return _isSelected;
         }
 
-        set
+        internal set
         {
-            if (value && !_selected)
-            {
-                _page.Select(this);
-            }
+            Set(ref _isSelected, value);
         }
     }
 
-    public UICommand ActCommand { get; }
-
-    internal void Show(ItemDefinition? item, string name, int count)
+    internal void Show(ItemDefinition item, string category, int count, bool isWorn)
     {
-        _item = item;
-        string picture = string.Empty;
         string quantity = string.Empty;
-        if (item is not null)
+        if (count > 1)
         {
-            if (item.Icon is not null)
-            {
-                picture = item.Icon;
-            }
-
-            if (count > 1)
-            {
-                quantity = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
+            quantity = count.ToString(CultureInfo.InvariantCulture);
         }
 
-        Set(ref _picture, picture, PictureChanged);
-        Set(ref _name, name, NameChanged);
-        Set(ref _quantity, quantity, QuantityChanged);
-        Set(ref _empty, item is null, EmptyChanged);
+        Set(ref _item, item);
+        Set(ref _category, category);
+        Set(ref _quantity, quantity);
+        Set(ref _isWorn, isWorn);
     }
 
-    internal void SetSelected(bool selected)
+    internal void Clear()
     {
-        Set(ref _selected, selected, SelectedChanged);
-    }
-
-    private void Act()
-    {
-        _page.Select(this);
-        _page.UseSelected();
+        Set(ref _item, null);
+        Set(ref _quantity, string.Empty);
     }
 }

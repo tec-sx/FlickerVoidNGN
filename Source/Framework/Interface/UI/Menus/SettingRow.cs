@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
 using Straylight.Engine.Services.Configuration;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Texts;
 
 namespace Straylight.Framework.UI.Menus;
@@ -10,70 +9,52 @@ namespace Straylight.Framework.UI.Menus;
 /// <summary>
 /// A row that shows and sets one of the Engine's variables: a switch for a true or false, a choice for an enum's names or for the
 /// values offered for a text, an amount between a least and a most for a number. It sets the variable as it changes, and reads it
-/// back, and its texts in the chosen language, on <see cref="Refresh"/>, which its content calls each frame while it shows.
+/// back on <see cref="Refresh"/>, which its content calls each frame while it shows.
 /// </summary>
-public sealed class SettingRow : INotifyPropertyChanged
+public sealed partial class SettingRow : ViewModel
 {
-    private static readonly PropertyChangedEventArgs NameChanged = new PropertyChangedEventArgs(nameof(NameText));
-    private static readonly PropertyChangedEventArgs AboutChanged = new PropertyChangedEventArgs(nameof(AboutText));
-    private static readonly PropertyChangedEventArgs OnChanged = new PropertyChangedEventArgs(nameof(IsOn));
-    private static readonly PropertyChangedEventArgs AmountChanged = new PropertyChangedEventArgs(nameof(Amount));
-    private static readonly PropertyChangedEventArgs ChoiceChanged = new PropertyChangedEventArgs(nameof(Choice));
-    private static readonly PropertyChangedEventArgs ChoicesChanged = new PropertyChangedEventArgs(nameof(Choices));
-    private static readonly PropertyChangedEventArgs ValueChanged = new PropertyChangedEventArgs(nameof(ValueText));
-    private static readonly PropertyChangedEventArgs DefaultChanged = new PropertyChangedEventArgs(nameof(IsDefault));
-
     public readonly ConfigVariable Variable;
     public readonly LocalizedText Name;
     public readonly LocalizedText About;
 
-    /// <summary>An amount's least, most and step; a whole number's are rounded.</summary>
+    /// <summary>The least, the most and the step of <see cref="Value"/>; an amount's are the kit's to set.</summary>
     public float Minimum;
     public float Maximum = 1;
-    public float Step = 0.1f;
+    public float Step = 1;
 
-    public readonly UICommand ResetCommand;
-    public readonly UICommand IncreaseCommand;
-    public readonly UICommand DecreaseCommand;
-
-    private readonly TextManager _texts;
     private readonly SettingKindType _kind;
-    private readonly List<string> _choices = new List<string>();
     private string[] _values;
     private LocalizedText[] _names;
-    private string _culture = string.Empty;
-    private string _read = string.Empty;
-    private string _nameText = string.Empty;
-    private string _aboutText = string.Empty;
-    private string _valueText = string.Empty;
-    private bool _on;
+    private string? _read;
+    private LocalizedText _valueText;
+    private bool _isOn;
     private float _amount;
     private int _choice;
-    private bool _default;
+    private bool _isDefault;
 
-    public SettingRow(ConfigVariable variable, LocalizedText name, LocalizedText about, TextManager texts)
+    public SettingRow(ConfigVariable variable, LocalizedText name, LocalizedText about)
     {
         Variable = variable;
         Name = name;
         About = about;
-        _texts = texts;
         _kind = ToKind(variable.Kind);
         _values = variable.Choices;
         _names = Array.Empty<LocalizedText>();
-        if (variable.Kind == ConfigValueKind.Integer)
+        if (_kind == SettingKindType.Choice)
+        {
+            Maximum = Math.Max(0, _values.Length - 1);
+        }
+        else if (variable.Kind == ConfigValueKind.Integer)
         {
             Maximum = 10;
-            Step = 1;
+        }
+        else if (_kind == SettingKindType.Amount)
+        {
+            Step = 0.1f;
         }
 
-        ResetCommand = new UICommand(Reset);
-        IncreaseCommand = new UICommand(Increase);
-        DecreaseCommand = new UICommand(Decrease);
-        Localize();
         Read();
     }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public SettingKindType Kind
     {
@@ -107,19 +88,40 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
     }
 
-    public string NameText
+    /// <summary>What a slider shows of any of them and sets: a switch's 0 or 1, the place of a choice, an amount.</summary>
+    public float Value
     {
         get
         {
-            return _nameText;
-        }
-    }
+            switch (_kind)
+            {
+                case SettingKindType.Switch:
+                    if (_isOn)
+                    {
+                        return 1;
+                    }
 
-    public string AboutText
-    {
-        get
+                    return 0;
+                case SettingKindType.Choice:
+                    return Math.Max(0, _choice);
+                default:
+                    return _amount;
+            }
+        }
+        set
         {
-            return _aboutText;
+            switch (_kind)
+            {
+                case SettingKindType.Switch:
+                    IsOn = value >= 0.5f;
+                    break;
+                case SettingKindType.Choice:
+                    Choice = (int)MathF.Round(value);
+                    break;
+                default:
+                    Amount = value;
+                    break;
+            }
         }
     }
 
@@ -128,7 +130,7 @@ public sealed class SettingRow : INotifyPropertyChanged
     {
         get
         {
-            return _on;
+            return _isOn;
         }
         set
         {
@@ -171,7 +173,7 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
     }
 
-    /// <summary>The place of a choice's value among <see cref="Choices"/>; -1 when the value is none of them.</summary>
+    /// <summary>The place of a choice's value among those it has; -1 when the value is none of them.</summary>
     public int Choice
     {
         get
@@ -198,17 +200,17 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
     }
 
-    /// <summary>A choice's values as the player reads them.</summary>
-    public IReadOnlyList<string> Choices
+    /// <summary>How many values a choice has.</summary>
+    public int ChoiceCount
     {
         get
         {
-            return _choices;
+            return _values.Length;
         }
     }
 
     /// <summary>The value as the row shows it: a choice by its name, an amount as a number.</summary>
-    public string ValueText
+    public LocalizedText ValueText
     {
         get
         {
@@ -220,7 +222,7 @@ public sealed class SettingRow : INotifyPropertyChanged
     {
         get
         {
-            return _default;
+            return _isDefault;
         }
     }
 
@@ -228,7 +230,6 @@ public sealed class SettingRow : INotifyPropertyChanged
     public void NameChoices(LocalizedText[] names)
     {
         _names = names;
-        Localize();
         Read();
     }
 
@@ -247,7 +248,7 @@ public sealed class SettingRow : INotifyPropertyChanged
 
         _values = values;
         _names = names;
-        Localize();
+        Maximum = Math.Max(0, values.Length - 1);
         Read();
     }
 
@@ -270,14 +271,9 @@ public sealed class SettingRow : INotifyPropertyChanged
         Read();
     }
 
-    /// <summary>Reads the variable back if it was changed elsewhere, and the texts if the language changed.</summary>
+    /// <summary>Reads the variable back if it was changed elsewhere.</summary>
     public void Refresh()
     {
-        if (!ReferenceEquals(_texts.Culture, _culture))
-        {
-            Localize();
-        }
-
         if (!ReferenceEquals(Variable.Text, _read))
         {
             Read();
@@ -289,7 +285,7 @@ public sealed class SettingRow : INotifyPropertyChanged
         switch (_kind)
         {
             case SettingKindType.Switch:
-                IsOn = !_on;
+                IsOn = !_isOn;
                 break;
             case SettingKindType.Choice:
                 if (_values.Length > 0)
@@ -306,86 +302,42 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
     }
 
-    private void Localize()
-    {
-        _culture = _texts.Culture;
-        string name = Say(in Name);
-        string about = Say(in About);
-        Tell(ref _nameText, name, NameChanged);
-        Tell(ref _aboutText, about, AboutChanged);
-        _choices.Clear();
-        for (int i = 0; i < _values.Length; i++)
-        {
-            string text = _values[i];
-            if (i < _names.Length)
-            {
-                text = Say(in _names[i]);
-            }
-
-            _choices.Add(text);
-        }
-
-        PropertyChanged?.Invoke(this, ChoicesChanged);
-        _read = string.Empty;
-        Read();
-    }
-
     private void Read()
     {
         _read = Variable.Text;
-        bool isDefault = Variable.IsDefault;
-        if (isDefault != _default)
-        {
-            _default = isDefault;
-            PropertyChanged?.Invoke(this, DefaultChanged);
-        }
-
-        string value;
+        _isDefault = Variable.IsDefault;
+        string value = _read;
         switch (_kind)
         {
             case SettingKindType.Switch:
-                bool on = Variable.Boolean;
-                if (on != _on)
-                {
-                    _on = on;
-                    PropertyChanged?.Invoke(this, OnChanged);
-                }
-
-                value = _read;
+                _isOn = Variable.Boolean;
                 break;
             case SettingKindType.Choice:
-                int choice = FindChoice();
-                if (choice != _choice)
+                _choice = FindChoice();
+                if (_choice >= 0)
                 {
-                    _choice = choice;
-                    PropertyChanged?.Invoke(this, ChoiceChanged);
-                }
-
-                value = _read;
-                if (choice >= 0)
-                {
-                    value = _choices[choice];
+                    value = _values[_choice];
                 }
 
                 break;
             default:
-                float amount = Variable.Number;
+                _amount = Variable.Number;
                 if (Variable.Kind == ConfigValueKind.Integer)
                 {
-                    amount = Variable.Integer;
+                    _amount = Variable.Integer;
                 }
 
-                if (amount != _amount)
-                {
-                    _amount = amount;
-                    PropertyChanged?.Invoke(this, AmountChanged);
-                }
-
-                value = amount.ToString("0.##", CultureInfo.InvariantCulture);
+                value = _amount.ToString("0.##", CultureInfo.InvariantCulture);
                 break;
         }
 
-        Tell(ref _valueText, value, ValueChanged);
+        _valueText = new LocalizedText(string.Empty, value, null);
+        if (_kind == SettingKindType.Choice && _choice >= 0 && _choice < _names.Length)
+        {
+            _valueText = _names[_choice];
+        }
+
+        Changed();
     }
 
     private int FindChoice()
@@ -400,27 +352,6 @@ public sealed class SettingRow : INotifyPropertyChanged
         }
 
         return -1;
-    }
-
-    private string Say(in LocalizedText text)
-    {
-        if (text.IsEmpty)
-        {
-            return string.Empty;
-        }
-
-        return _texts.Get(in text);
-    }
-
-    private void Tell(ref string field, string value, PropertyChangedEventArgs changed)
-    {
-        if (string.Equals(field, value, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        field = value;
-        PropertyChanged?.Invoke(this, changed);
     }
 
     private static SettingKindType ToKind(ConfigValueKind kind)

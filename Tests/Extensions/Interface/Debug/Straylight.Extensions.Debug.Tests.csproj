@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../../Source/Extensions/Interface/Debug/Straylight.Extensions.Debug.csproj" />
   </ItemGroup>
+  <Import Project="../../../../Source/Straylight.Views.targets" />
   <!-- Builds the Engine's graphics content and the extension's shaders beside the tests, for the view the page is drawn over. -->
   <Import Project="../../../../Source/Tools/Builder/Straylight.Tools.Builder.targets" />
 </Project>

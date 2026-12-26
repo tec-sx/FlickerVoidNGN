@@ -25,13 +25,12 @@ public sealed class SettingsParts
     /// <summary>Makes the parts; the key bindings laid out as the game asks.</summary>
     public SettingsParts(Game game, BindingLayout bindings)
     {
-        TextManager texts = game.Texts;
         ConfigurationManager configuration = game.Engine.Configuration;
-        SettingGroup[] graphics = MakeGraphics(game, configuration, texts);
+        SettingGroup[] graphics = MakeGraphics(game);
         Graphics = new SettingsContent(graphics);
-        SettingGroup[] sound = MakeSound(configuration, texts);
+        SettingGroup[] sound = MakeSound(configuration);
         Sound = new SettingsContent(sound);
-        SettingGroup[] language = MakeLanguage(configuration, texts);
+        SettingGroup[] language = MakeLanguage(configuration, game.Texts);
         Language = new SettingsContent(language);
         if (game.Input is not null)
         {
@@ -78,14 +77,15 @@ public sealed class SettingsParts
         return part;
     }
 
-    private static SettingGroup[] MakeGraphics(Game game, ConfigurationManager configuration, TextManager texts)
+    private static SettingGroup[] MakeGraphics(Game game)
     {
+        ConfigurationManager configuration = game.Engine.Configuration;
         List<SettingGroup> groups = new List<SettingGroup>();
         List<SettingLine> display = new List<SettingLine>();
         ConfigVariable? mode = configuration.FindVariable("window.Mode");
         if (mode is not null)
         {
-            SettingRow row = new SettingRow(mode, SettingTexts.Window, SettingTexts.WindowLine, texts);
+            SettingRow row = new SettingRow(mode, SettingTexts.Window, SettingTexts.WindowLine);
             LocalizedText[] names = new LocalizedText[] { SettingTexts.Windowed, SettingTexts.Borderless, SettingTexts.Fullscreen };
             row.NameChoices(names);
             SettingLine line = Line(row, 0, LocalizedText.Empty, LocalizedText.Empty, LocalizedText.Empty);
@@ -96,8 +96,8 @@ public sealed class SettingsParts
         ConfigVariable? size = configuration.FindVariable("window.Size");
         if (size is not null)
         {
-            SettingRow row = new SettingRow(size, SettingTexts.Resolution, SettingTexts.ResolutionLine, texts);
-            OfferSizes(game, size, row, texts);
+            SettingRow row = new SettingRow(size, SettingTexts.Resolution, SettingTexts.ResolutionLine);
+            OfferSizes(game, size, row);
             SettingLine line = new SettingLine(row, 2, SettingTexts.ResolutionCost, LocalizedText.Empty, LocalizedText.Empty, null, mode,
                 Borderless);
             line.AsksToKeep = true;
@@ -107,14 +107,14 @@ public sealed class SettingsParts
         ConfigVariable? vsync = configuration.FindVariable("r.VSync");
         if (vsync is not null)
         {
-            SettingRow row = new SettingRow(vsync, SettingTexts.VSync, SettingTexts.VSyncLine, texts);
+            SettingRow row = new SettingRow(vsync, SettingTexts.VSync, SettingTexts.VSyncLine);
             display.Add(Line(row, 0, LocalizedText.Empty, LocalizedText.Empty, SettingTexts.VSyncWithout));
         }
 
         ConfigVariable? background = configuration.FindVariable(Game.BackgroundVariable);
         if (background is not null)
         {
-            SettingRow row = new SettingRow(background, SettingTexts.Background, SettingTexts.BackgroundLine, texts);
+            SettingRow row = new SettingRow(background, SettingTexts.Background, SettingTexts.BackgroundLine);
             LocalizedText[] names = new LocalizedText[] { SettingTexts.PlaysOn, SettingTexts.Silent, SettingTexts.Paused };
             row.NameChoices(names);
             display.Add(Line(row, 0, LocalizedText.Empty, LocalizedText.Empty, LocalizedText.Empty));
@@ -125,14 +125,14 @@ public sealed class SettingsParts
         ConfigVariable? rayTracing = configuration.FindVariable("r.RayTracing");
         if (rayTracing is not null)
         {
-            SettingRow row = new SettingRow(rayTracing, SettingTexts.RayTracing, SettingTexts.RayTracingLine, texts);
+            SettingRow row = new SettingRow(rayTracing, SettingTexts.RayTracing, SettingTexts.RayTracingLine);
             light.Add(Line(row, 3, SettingTexts.RayTracingCost, SettingTexts.RayTracingNeeds, SettingTexts.RayTracingWithout));
         }
 
         ConfigVariable? bounce = configuration.FindVariable("r.LiveProbes");
         if (bounce is not null)
         {
-            SettingRow row = new SettingRow(bounce, SettingTexts.BounceLight, SettingTexts.BounceLightLine, texts);
+            SettingRow row = new SettingRow(bounce, SettingTexts.BounceLight, SettingTexts.BounceLightLine);
             light.Add(new SettingLine(row, 2, SettingTexts.BounceLightCost, SettingTexts.BounceLightNeeds, SettingTexts.BounceLightWithout,
                 rayTracing, null, Array.Empty<string>()));
         }
@@ -142,7 +142,7 @@ public sealed class SettingsParts
         ConfigVariable? antiAliasing = configuration.FindVariable("r.AntiAliasing");
         if (antiAliasing is not null)
         {
-            SettingRow row = new SettingRow(antiAliasing, SettingTexts.AntiAliasing, SettingTexts.AntiAliasingLine, texts);
+            SettingRow row = new SettingRow(antiAliasing, SettingTexts.AntiAliasing, SettingTexts.AntiAliasingLine);
             LocalizedText[] names = new LocalizedText[] { SettingTexts.AntiAliasingOff, SettingTexts.Cmaa2, SettingTexts.Msaa4x, SettingTexts.Dlaa, SettingTexts.DlssQuality };
             row.NameChoices(names);
             image.Add(Line(row, 0, SettingTexts.AntiAliasingCost, SettingTexts.AntiAliasingNeeds, SettingTexts.AntiAliasingWithout));
@@ -151,7 +151,7 @@ public sealed class SettingsParts
         ConfigVariable? reconstruction = configuration.FindVariable("r.RayReconstruction");
         if (reconstruction is not null)
         {
-            SettingRow row = new SettingRow(reconstruction, SettingTexts.RayReconstruction, SettingTexts.RayReconstructionLine, texts);
+            SettingRow row = new SettingRow(reconstruction, SettingTexts.RayReconstruction, SettingTexts.RayReconstructionLine);
             image.Add(new SettingLine(row, 1, SettingTexts.RayReconstructionCost, SettingTexts.RayReconstructionNeeds,
                 SettingTexts.RayReconstructionWithout, rayTracing, antiAliasing, WithoutDlss));
         }
@@ -161,7 +161,7 @@ public sealed class SettingsParts
     }
 
     /// <summary>The display's sizes and the window's own, largest first.</summary>
-    private static void OfferSizes(Game game, ConfigVariable size, SettingRow row, TextManager texts)
+    private static void OfferSizes(Game game, ConfigVariable size, SettingRow row)
     {
         List<WindowSize> sizes = new List<WindowSize>();
         Window? window = null;
@@ -189,7 +189,7 @@ public sealed class SettingsParts
         }
 
         sizes.Sort(CompareLargestFirst);
-        string format = texts.Get(in SettingTexts.Size);
+        string format = game.Texts.Get(in SettingTexts.Size);
         string[] values = new string[sizes.Count];
         LocalizedText[] names = new LocalizedText[sizes.Count];
         for (int i = 0; i < sizes.Count; i++)
@@ -218,25 +218,25 @@ public sealed class SettingsParts
         return second.Width.CompareTo(first.Width);
     }
 
-    private static SettingGroup[] MakeSound(ConfigurationManager configuration, TextManager texts)
+    private static SettingGroup[] MakeSound(ConfigurationManager configuration)
     {
         List<SettingGroup> groups = new List<SettingGroup>();
         List<SettingLine> volume = new List<SettingLine>();
-        AddVolume(volume, configuration, texts, "audio.Master", SettingTexts.Master, SettingTexts.MasterLine);
+        AddVolume(volume, configuration, "audio.Master", SettingTexts.Master, SettingTexts.MasterLine);
         Add(groups, SettingTexts.Volume, volume);
         List<SettingLine> score = new List<SettingLine>();
-        AddVolume(score, configuration, texts, "audio.Music", SettingTexts.Music, SettingTexts.MusicLine);
-        AddVolume(score, configuration, texts, "audio.Ambience", SettingTexts.Ambience, SettingTexts.AmbienceLine);
+        AddVolume(score, configuration, "audio.Music", SettingTexts.Music, SettingTexts.MusicLine);
+        AddVolume(score, configuration, "audio.Ambience", SettingTexts.Ambience, SettingTexts.AmbienceLine);
         Add(groups, SettingTexts.Score, score);
         List<SettingLine> world = new List<SettingLine>();
-        AddVolume(world, configuration, texts, "audio.Effects", SettingTexts.Effects, SettingTexts.EffectsLine);
-        AddVolume(world, configuration, texts, "audio.Dialogue", SettingTexts.Dialogue, SettingTexts.DialogueLine);
-        AddVolume(world, configuration, texts, "audio.Interface", SettingTexts.InterfaceSound, SettingTexts.InterfaceSoundLine);
+        AddVolume(world, configuration, "audio.Effects", SettingTexts.Effects, SettingTexts.EffectsLine);
+        AddVolume(world, configuration, "audio.Dialogue", SettingTexts.Dialogue, SettingTexts.DialogueLine);
+        AddVolume(world, configuration, "audio.Interface", SettingTexts.InterfaceSound, SettingTexts.InterfaceSoundLine);
         Add(groups, SettingTexts.Voices, world);
         return groups.ToArray();
     }
 
-    private static void AddVolume(List<SettingLine> lines, ConfigurationManager configuration, TextManager texts, string name, LocalizedText title, LocalizedText about)
+    private static void AddVolume(List<SettingLine> lines, ConfigurationManager configuration, string name, LocalizedText title, LocalizedText about)
     {
         ConfigVariable? variable = configuration.FindVariable(name);
         if (variable is null)
@@ -244,7 +244,7 @@ public sealed class SettingsParts
             return;
         }
 
-        SettingRow row = new SettingRow(variable, title, about, texts);
+        SettingRow row = new SettingRow(variable, title, about);
         row.Minimum = 0;
         row.Maximum = 1;
         row.Step = 0.05f;
@@ -289,7 +289,7 @@ public sealed class SettingsParts
             at++;
         }
 
-        SettingRow row = new SettingRow(culture, SettingTexts.TextLanguage, SettingTexts.TextLanguageLine, texts);
+        SettingRow row = new SettingRow(culture, SettingTexts.TextLanguage, SettingTexts.TextLanguageLine);
         row.Offer(values, names);
         List<SettingLine> text = new List<SettingLine>();
         text.Add(Line(row, 0, LocalizedText.Empty, LocalizedText.Empty, LocalizedText.Empty));

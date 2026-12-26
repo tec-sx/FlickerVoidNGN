@@ -9,7 +9,6 @@ using Entity = Straylight.Editor.Game.SceneEntity;
 
 namespace Straylight.Editor.Core.Tests.Architect;
 
-[Collection(Straylight.Editor.Tests.GameCollection.Name)]
 public sealed class BuildingDrawModeTests : System.IDisposable
 {
     private readonly BuildingDrawModeTestsBuilder _builder = new BuildingDrawModeTestsBuilder();

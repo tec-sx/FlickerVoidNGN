@@ -1,16 +1,15 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using Straylight.Engine.Services.Configuration;
 using Straylight.Framework;
+using Straylight.Framework.Elements;
+using Straylight.Framework.Elements.Models;
 using Straylight.Framework.Input;
 using Straylight.Framework.Rules;
 using Straylight.Framework.Saves;
 using Straylight.Framework.Texts;
 using Straylight.Framework.UI;
-using Straylight.Framework.UI.Layers;
 using Straylight.Framework.UI.Menus;
-using Straylight.Framework.UI.Views;
 using Straylight.Kits.Interface.Hud;
 using Straylight.Kits.Interface.Menus;
 using Straylight.Kits.Interface.Saves;
@@ -23,8 +22,8 @@ namespace Straylight.Kits.Interface;
 /// The interface kit, the shell a game pushes its pages into: the theme, the HUD's frame (a strip at the top, a panel at the top right
 /// over the latest notes, the action bar at the bottom, each filled by the game: <see cref="SetHudPart"/>), the hub (its GAME page
 /// and up to two pages of the game's, <see cref="AddHubPage"/>, that slide as they turn) opened by <c>Input.Hub</c> or
-/// <c>Input.Back</c>, and the title's menu. The game adds the templates of its view models (<see cref="AddTemplates"/>). It knows no
-/// gameplay kit. A game with no interface gets none of it.
+/// <c>Input.Back</c>, and the title's menu. A page or a part is a view model, shown by the view made for it, which the game adds
+/// (<see cref="UIManager.AddViews"/>); a game's file of the same path stands in for one of the kit's. It knows no gameplay kit. A game with no interface gets none of it.
 /// </summary>
 public sealed class InterfaceKit : GameModule
 {
@@ -246,27 +245,23 @@ public sealed class InterfaceKit : GameModule
             return;
         }
 
-        Assembly assembly = typeof(InterfaceKit).Assembly;
-        string? folder = ViewLibrary.FindSourceFolder(assembly);
-        ui.Views.AddSource(assembly, folder);
-        ui.Views.SetTheme("Themes/GameTheme.xaml");
+        ui.AddViews(typeof(InterfaceKit).Assembly);
         SetActions(game, ui.Menus.Actions);
         KeyHint hubHint = new KeyHint(InterfaceTexts.Hub, _hubAction);
         AddHint(hubHint);
-        _hud = new HudShell(ui.Hud.Notes, hubHint);
-        _hudView = ui.Views.Load("Hud/HudView.xaml", _hud);
-        ui.Layers.Add(_hudView, LayerStack.HudOrder);
+        _hud = new HudShell(ui.Notes, hubHint);
+        _hudView = ui.Screen.Show(_hud, ViewOrders.Hud);
         TitleAction[] actions = new TitleAction[2];
-        actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, new UICommand(CloseHub));
-        actions[1] = new TitleAction("02", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(AskQuit));
+        actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, CloseHub);
+        actions[1] = new TitleAction("02", InterfaceTexts.Quit, InterfaceTexts.QuitLine, AskQuit);
         _flow = new FlowContent(game, actions, false, game.Version);
         _gamePage = new MenuNode(InterfaceTexts.GamePage, _flow, Array.Empty<MenuNode>());
         _pages.Add(_gamePage);
         _load = new SavesContent(game, this, false);
         _save = new SavesContent(game, this, true);
         _settings = new SettingsParts(game, _bindingLayout);
-        _title = MakeTitle(game, ui);
-        _pause = MakePause(game, ui);
+        _title = MakeTitle(game);
+        _pause = MakePause(game);
         _system = new InterfaceSystem(this, game);
         game.Frame.Add(FramePhaseType.Interface, _system);
         if (_startsOnTitle!.Boolean && game.StartsPlaying)
@@ -343,19 +338,8 @@ public sealed class InterfaceKit : GameModule
         _pages.Add(page);
     }
 
-    /// <summary>Adds the game's templates for the view models it pushes into the HUD and the hub: a resource dictionary of its views.</summary>
-    public void AddTemplates(string path)
-    {
-        if (_game is null || _game.UI is null)
-        {
-            return;
-        }
-
-        _game.UI.Views.AddResources(path);
-    }
-
-    /// <summary>Puts the game's view model in a place of the HUD's frame, shown by its template; null empties the place.</summary>
-    public void SetHudPart(HudPartType part, object? model)
+    /// <summary>Puts the game's view model in a place of the HUD's frame, shown by the view made for it; null empties the place.</summary>
+    public void SetHudPart(HudPartType part, ViewModel? model)
     {
         if (_hud is not null)
         {
@@ -412,7 +396,7 @@ public sealed class InterfaceKit : GameModule
 
         if (_continue is not null)
         {
-            _continue.TakeCommand.IsEnabled = _game.Saves.List().Length > 0;
+            _continue.IsEnabled = _game.Saves.List().Length > 0;
         }
 
         _title.Menu.Go(_title.Menu.Root.Children[0]);
@@ -429,7 +413,7 @@ public sealed class InterfaceKit : GameModule
 
         if (_pause is null)
         {
-            _pause = MakePause(_game, _game.UI);
+            _pause = MakePause(_game);
         }
 
         _pause.Menu.Go(_pause.Menu.Root.Children[0]);
@@ -494,7 +478,7 @@ public sealed class InterfaceKit : GameModule
 
         if (_hub is null)
         {
-            _hub = MakeHub(_game, _game.UI);
+            _hub = MakeHub(_game);
         }
 
         _hub.Menu.Go(page);
@@ -517,31 +501,31 @@ public sealed class InterfaceKit : GameModule
         }
     }
 
-    private MenuShell MakeHub(Game game, UIManager ui)
+    private MenuShell MakeHub(Game game)
     {
         MenuNode[] pages = _pages.ToArray();
         MenuNode root = new MenuNode(InterfaceTexts.HubRoot, null, pages);
-        MenuShell shell = MenuShell.Create(ui, root, InterfaceTexts.Paused);
+        MenuShell shell = new MenuShell(root, InterfaceTexts.Paused);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         AddHints(game, shell);
         return shell;
     }
 
-    private MenuShell MakeTitle(Game game, UIManager ui)
+    private MenuShell MakeTitle(Game game)
     {
         TitleAction[] actions = new TitleAction[3];
-        _continue = new TitleAction("01", InterfaceTexts.Continue, InterfaceTexts.ContinueLine, new UICommand(Continue));
+        _continue = new TitleAction("01", InterfaceTexts.Continue, InterfaceTexts.ContinueLine, Continue);
         actions[0] = _continue;
-        actions[1] = new TitleAction("02", InterfaceTexts.NewGame, InterfaceTexts.NewGameLine, new UICommand(StartGame));
-        actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(Quit));
+        actions[1] = new TitleAction("02", InterfaceTexts.NewGame, InterfaceTexts.NewGameLine, StartGame);
+        actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, Quit);
         FlowContent flow = new FlowContent(game, actions, true, game.Version);
         MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, flow, Array.Empty<MenuNode>());
         pages[1] = MakeSettingsPage();
         pages[2] = MakeSavesPage(false);
         MenuNode root = new MenuNode(InterfaceTexts.TitleRoot, null, pages);
-        MenuShell shell = MenuShell.Create(ui, root, LocalizedText.Empty);
+        MenuShell shell = new MenuShell(root, LocalizedText.Empty);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         shell.Menu.CanClose = false;
@@ -550,19 +534,19 @@ public sealed class InterfaceKit : GameModule
         return shell;
     }
 
-    private MenuShell MakePause(Game game, UIManager ui)
+    private MenuShell MakePause(Game game)
     {
         TitleAction[] actions = new TitleAction[3];
-        actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, new UICommand(ClosePause));
-        actions[1] = new TitleAction("02", InterfaceTexts.MainMenu, InterfaceTexts.MainMenuLine, new UICommand(AskMainMenu));
-        actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, new UICommand(AskQuit));
+        actions[0] = new TitleAction("01", InterfaceTexts.Resume, InterfaceTexts.ResumeLine, ClosePause);
+        actions[1] = new TitleAction("02", InterfaceTexts.MainMenu, InterfaceTexts.MainMenuLine, AskMainMenu);
+        actions[2] = new TitleAction("03", InterfaceTexts.Quit, InterfaceTexts.QuitLine, AskQuit);
         _pauseFlow = new FlowContent(game, actions, false, game.Version);
         MenuNode[] pages = new MenuNode[3];
         pages[0] = new MenuNode(InterfaceTexts.GamePage, _pauseFlow, Array.Empty<MenuNode>());
         pages[1] = MakeSettingsPage();
         pages[2] = MakeSavesPage(true);
         MenuNode root = new MenuNode(InterfaceTexts.PauseRoot, null, pages);
-        MenuShell shell = MenuShell.Create(ui, root, InterfaceTexts.Paused);
+        MenuShell shell = new MenuShell(root, InterfaceTexts.Paused);
         shell.Menu.InputContext = game.Tags.Get(MenuContext);
         shell.Menu.PauseReason = game.Tags.Get(PauseReason);
         AddHints(game, shell);

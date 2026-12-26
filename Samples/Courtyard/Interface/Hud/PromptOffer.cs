@@ -1,27 +1,17 @@
 using System;
-using System.ComponentModel;
-using Straylight.Kits.Interface;
+using Straylight.Framework.Elements.Models;
 using Straylight.Kits.Interface.Hud;
 
 namespace Straylight.Samples.Courtyard.Interface.Hud;
 
 /// <summary>An offer of what the player points at: its key, its name, whether it can be done and why not, and a hold's or mash's progress.</summary>
-public sealed class PromptOffer : Model
+public sealed partial class PromptOffer : ViewModel
 {
-    private static readonly PropertyChangedEventArgs KeysChanged = new PropertyChangedEventArgs(nameof(Keys));
-    private static readonly PropertyChangedEventArgs NameChanged = new PropertyChangedEventArgs(nameof(Name));
-    private static readonly PropertyChangedEventArgs AvailableChanged = new PropertyChangedEventArgs(nameof(IsAvailable));
-    private static readonly PropertyChangedEventArgs LockedChanged = new PropertyChangedEventArgs(nameof(IsLocked));
-    private static readonly PropertyChangedEventArgs ReasonChanged = new PropertyChangedEventArgs(nameof(LockedReason));
-    private static readonly PropertyChangedEventArgs ProgressChanged = new PropertyChangedEventArgs(nameof(Progress));
-    private static readonly PropertyChangedEventArgs ShownChanged = new PropertyChangedEventArgs(nameof(IsShown));
-
     private string[] _keys = Array.Empty<string>();
     private string _key = string.Empty;
     private string _name = string.Empty;
     private string _reason = string.Empty;
     private bool _available;
-    private bool _locked;
     private bool _shown;
     private float _progress;
 
@@ -49,14 +39,7 @@ public sealed class PromptOffer : Model
         }
     }
 
-    public bool IsLocked
-    {
-        get
-        {
-            return _locked;
-        }
-    }
-
+    /// <summary>Why it can't be done; empty where it can.</summary>
     public string LockedReason
     {
         get
@@ -91,15 +74,14 @@ public sealed class PromptOffer : Model
         {
             _key = key;
             _keys = new string[] { key };
-            Notify(KeysChanged);
+            Changed();
         }
 
-        Set(ref _name, name, NameChanged);
-        Set(ref _available, available, AvailableChanged);
-        Set(ref _locked, reason.Length > 0, LockedChanged);
-        Set(ref _reason, reason, ReasonChanged);
-        Set(ref _progress, progress, ProgressChanged);
-        Set(ref _shown, true, ShownChanged);
+        Set(ref _name, name);
+        Set(ref _available, available);
+        Set(ref _reason, reason);
+        Set(ref _progress, progress);
+        Set(ref _shown, true);
     }
 
     /// <summary>Several keys that do one thing, such as those that steer, and why they do nothing now, or nothing.</summary>
@@ -107,18 +89,17 @@ public sealed class PromptOffer : Model
     {
         _key = string.Empty;
         _keys = keys;
-        Notify(KeysChanged);
-        Set(ref _name, name, NameChanged);
-        Set(ref _available, reason.Length == 0, AvailableChanged);
-        Set(ref _locked, reason.Length > 0, LockedChanged);
-        Set(ref _reason, reason, ReasonChanged);
-        Set(ref _progress, 0, ProgressChanged);
+        Changed();
+        Set(ref _name, name);
+        Set(ref _available, reason.Length == 0);
+        Set(ref _reason, reason);
+        Set(ref _progress, 0);
         Odds.Hide();
-        Set(ref _shown, true, ShownChanged);
+        Set(ref _shown, true);
     }
 
     internal void Hide()
     {
-        Set(ref _shown, false, ShownChanged);
+        Set(ref _shown, false);
     }
 }

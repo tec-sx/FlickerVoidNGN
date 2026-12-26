@@ -83,7 +83,7 @@ public sealed class CourtyardHudTests
         reading.Trailer = HitchStateType.Ready;
         driven.Show(prompt, in reading);
         prompt.Offers[2].IsAvailable.Should().BeTrue();
-        prompt.Offers[2].IsLocked.Should().BeFalse();
+        prompt.Offers[2].LockedReason.Should().BeEmpty();
 
         reading.Trailer = HitchStateType.Hitched;
         reading.IsTowing = true;
@@ -129,18 +129,18 @@ public sealed class CourtyardHudTests
 
         builder.Tap(Key.Tab);
 
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue();
+        builder.Kit.HubMenu!.Menu.IsOpen.Should().BeTrue();
         builder.Kit.HudView!.IsVisible.Should().BeFalse("the HUD hides under a menu");
         builder.Game.UI!.Menus.IsPausing(builder.Game.Tags.Get(InterfaceKit.PauseReason)).Should().BeTrue();
         ItemsContent items = builder.Shown<ItemsContent>();
-        items.Money.Should().Be("12");
-        items.Cells[0].Name.Should().Be("Ale");
+        items.Money.Should().Be(12);
+        items.Cells[0].Name.Text.Should().Be("Ale");
         items.Cells[0].Quantity.Should().Be("3");
-        items.Cells[1].Name.Should().Be("Coat");
+        items.Cells[1].Name.Text.Should().Be("Coat");
         items.Cells[2].IsEmpty.Should().BeTrue();
         items.Selected.Should().BeSameAs(items.Cells[0]);
-        items.SelectedCategory.Should().Be("DRINK");
-        items.CanWear.Should().BeFalse();
+        items.Selected!.Category.Should().Be("DRINK");
+        items.Selected.CanWear.Should().BeFalse();
     }
 
     [Fact]
@@ -153,17 +153,17 @@ public sealed class CourtyardHudTests
         builder.Frame();
         ItemsContent items = builder.Shown<ItemsContent>();
 
-        items.Cells[1].IsSelected = true;
-        items.CanWear.Should().BeTrue();
-        items.WearLabel.Should().Be("Wear");
-        items.ToggleWornCommand.Execute(null);
+        items.Selected = items.Cells[1];
+        items.Selected.CanWear.Should().BeTrue();
+        items.Selected.WearLabel.Text.Should().Be("Wear");
+        items.ToggleWorn();
         builder.Frame();
 
         Entity ada = builder.Find(CourtyardHudTestsBuilder.Ada);
         ItemBag carried = builder.Inventory.Inventories.Get(ada)!;
         ItemDefinition coat = items.Cells[1].Item!;
         carried.IsWearing(coat).Should().BeTrue();
-        items.WearLabel.Should().Be("Take off");
+        items.Selected.WearLabel.Text.Should().Be("Take off");
     }
 
     [Fact]
@@ -177,14 +177,14 @@ public sealed class CourtyardHudTests
         MapContent map = builder.Shown<MapContent>();
 
         map.HasMap.Should().BeTrue();
-        map.Storeys.Should().ContainSingle().Which.Name.Should().Be("Streets");
+        map.Storeys.Should().ContainSingle().Which.Name.Text.Should().Be("Streets");
         map.IsPlayerShown.Should().BeTrue();
         map.PlayerX.Should().BeApproximately(MapContent.PlanWidth / 2, 0.01f);
         map.PlayerAngle.Should().BeApproximately(180, 0.01f);
         MapPin? inn = null;
         for (int i = 0; i < map.Markers.Count; i++)
         {
-            if (map.Markers[i].Name == "Inn")
+            if (map.Markers[i].Name.Text == "Inn")
             {
                 inn = map.Markers[i];
             }
@@ -192,21 +192,21 @@ public sealed class CourtyardHudTests
 
         inn.Should().NotBeNull();
         inn!.Y.Should().BeApproximately(map.Height * 0.3f, 0.01f);
-        inn.IsChosen = true;
-        map.CardTitle.Should().Be("Inn");
-        map.CardAway.Should().Be("20 m");
-        map.WaypointLabel.Should().Be("Set waypoint");
-        map.WaypointCommand.Execute(null);
+        map.Chosen = inn;
+        inn.IsChosen.Should().BeTrue();
+        map.Away.Should().BeApproximately(20, 0.01f);
+        map.WaypointLabel.Text.Should().Be("Set waypoint");
+        map.ToggleWaypoint();
 
         builder.MapKit.Maps.Tracked.Should().Be(builder.Find(CourtyardHudTestsBuilder.Inn));
         inn.IsTracked.Should().BeTrue();
         builder.Tap(Key.Escape);
-        builder.Kit.HubMenu!.IsOpen.Should().BeFalse();
+        builder.Kit.HubMenu!.Menu.IsOpen.Should().BeFalse();
         builder.Frame();
         WaypointPanel notifications = builder.Hud.Waypoint;
         notifications.HasTracked.Should().BeTrue();
         notifications.TrackedName.Should().Be("Inn");
-        notifications.TrackedAway.Should().Be("20 m");
+        notifications.Metres.Should().Be(20);
     }
 
     [Fact]
@@ -218,17 +218,17 @@ public sealed class CourtyardHudTests
 
         builder.Tap(Key.Escape);
 
-        builder.Kit.HubMenu!.IsOpen.Should().BeTrue("it opens the frame after Back, which the menus read too");
+        builder.Kit.HubMenu!.Menu.IsOpen.Should().BeTrue("it opens the frame after Back, which the menus read too");
         FlowContent flow = builder.Shown<FlowContent>();
-        flow.ShowsNow.Should().BeTrue();
+        flow.IsTitle.Should().BeFalse();
         flow.Place.Should().Be("Town");
         flow.PlaceLine.Should().Be("Streets");
         flow.Actions[0].Title.Text.Should().Be("Resume");
-        builder.Kit.HubMenu.Path.Should().Be("GAME");
+        CourtyardHudTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("GAME");
         builder.Tap(Key.R);
-        builder.Kit.HubMenu.Path.Should().Be("ITEMS");
+        CourtyardHudTestsBuilder.WayOf(builder.Kit.HubMenu.Menu).Should().Be("ITEMS");
         builder.Tap(Key.Escape);
-        builder.Kit.HubMenu.IsOpen.Should().BeFalse();
+        builder.Kit.HubMenu.Menu.IsOpen.Should().BeFalse();
         builder.Kit.HudView!.IsVisible.Should().BeTrue();
     }
 
@@ -264,7 +264,7 @@ public sealed class CourtyardHudTests
         waypoint.QuestStep.Should().Be("Ring the bell");
         builder.Kit.OpenHubAt(builder.Hud.MapNode);
         builder.Frame();
-        builder.Hud.Map!.Journal!.Entries.Should().ContainSingle().Which.Name.Should().Be("Ring out");
+        builder.Hud.Map!.Journal!.Entries.Should().ContainSingle().Which.Name.Text.Should().Be("Ring out");
     }
 
     [Fact]
@@ -322,9 +322,9 @@ public sealed class CourtyardHudTests
         SheetLine talk = Find(page, "Small talk");
         talk.Stand.Should().Be(SheetStandType.Open);
 
-        page.Focused = talk;
+        page.Card = talk;
         builder.Frame();
-        page.ActCommand.Execute(null);
+        page.Act();
         builder.Frame();
 
         page.Card!.Name.Should().Be("Small talk", "the line stays chosen as the page is filled again");
@@ -340,7 +340,28 @@ public sealed class CourtyardHudTests
         builder.Build();
         builder.Run(0.1f);
 
-        builder.Hud.Actions.Prompt.Offers[0].Odds.Text.Should().StartWith("PERSUASION ").And.EndWith(" %");
+        builder.Hud.Actions.Prompt.Offers[0].Odds.Name.Should().Be("PERSUASION");
+        builder.Hud.Actions.Prompt.Offers[0].Odds.Percent.Should().Be(72);
+        builder.Drawn().Should().Contain("PERSUASION 72 %");
+    }
+
+    [Fact]
+    public void ThePartsAndPagesAreDrawnWithWhatTheyShow()
+    {
+        using CourtyardHudTestsBuilder builder = new CourtyardHudTestsBuilder();
+        builder.Build();
+        builder.Run(0.1f);
+        builder.Drawn().Should().Contain("\"Bell\"").And.Contain("\"Ring\"").And.Contain("\"S\"").And.NotContain("\"N\"", "north lies behind");
+
+        builder.Tap(Key.Tab);
+        builder.Drawn().Should().Contain("\"Ale\"").And.Contain("\"0.5 kg\"").And.Contain("\"DRINK\"").And.Contain("\"Back\"");
+
+        builder.Kit.OpenHubAt(builder.Hud.MapNode);
+        builder.Frame();
+        MapContent map = builder.Shown<MapContent>();
+        map.Chosen = map.Markers[0];
+        builder.Frame();
+        builder.Drawn().Should().Contain("\"Set waypoint\"").And.Contain("\"Streets\"");
     }
 
     private static SheetLine Find(SheetContent page, string name)

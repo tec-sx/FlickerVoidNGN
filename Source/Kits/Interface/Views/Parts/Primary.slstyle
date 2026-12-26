@@ -1,0 +1,5 @@
+.primary { height: 40; min-width: 150; padding: 0 22; fill: $accent; corners: cut 0 0 10 0; transition: 0.12s;
+  Text { font-weight: 600; font-size: 15; letter-spacing: 110; color: $ink; align: center; wrap: false; }
+  &:focus { fill: $accent-lit; }
+  &:disabled { fill: $accent-faint; Text { color: $faint; } }
+}

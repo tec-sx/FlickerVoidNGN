@@ -1,0 +1,2 @@
+<!-- The main button of a card or a question: a yellow slab with a cut corner, faint while it can't be taken. -->
+<Button class="primary"><Text text="{$label}" /></Button>
