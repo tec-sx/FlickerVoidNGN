@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-using Straylight.Engine.Services.Mathematics;
-
 namespace Straylight.Editor.Core.Paint;
 
 /// <summary>
@@ -32,9 +30,6 @@ public sealed class BrushRing
         get { return _lines; }
     }
 
-    /// <summary>The box round the brush; nothing outside it has a line.</summary>
-    public Bounds Box { get; private set; }
-
     /// <summary>Starts anew for a brush held to a normal of length 1, with how far it reaches over the surface and into it, in metres.</summary>
     public void Begin(Vector3 centre, Vector3 normal, float radius, float depth)
     {
@@ -46,8 +41,6 @@ public sealed class BrushRing
         Vector3 other = MathF.Abs(normal.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
         _across = Vector3.Normalize(Vector3.Cross(other, normal));
         _along = Vector3.Cross(normal, _across);
-        Vector3 reach = new Vector3(MathF.Max(radius, depth));
-        Box = new Bounds(centre - reach, centre + reach);
     }
 
     /// <summary>Adds the brush's end on a triangle of the world whose front faces so.</summary>

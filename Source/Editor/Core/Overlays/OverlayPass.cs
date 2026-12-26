@@ -14,8 +14,9 @@ using Straylight.Engine.Services.Resources;
 namespace Straylight.Editor.Core.Overlays;
 
 /// <summary>
-/// Draws the overlay over the finished image, in front of everything: its triangles, then its icons. Add it last. Each frame's
-/// triangles and icons go to buffers of that frame's slot, grown when they don't fit.
+/// Draws the overlay over the finished image, in front of everything: its triangles, then its icons. Only lines on surfaces are hidden
+/// by the scene, whose depth it reads at the render size. Add it last. Each frame's triangles and icons go to buffers of that frame's
+/// slot, grown when they don't fit.
 /// </summary>
 public sealed class OverlayPass : IRenderPass
 {
@@ -85,6 +86,8 @@ public sealed class OverlayPass : IRenderPass
         int slot = context.FrameSlot;
         CommandList commands = context.Commands;
         GpuTexture output = context.ColorTarget;
+        GpuTexture depth = context.Targets.Depth;
+        commands.Barrier(depth, ResourceState.ShaderRead);
         commands.Barrier(output, ResourceState.RenderTarget);
         _target[0] = new ColorTarget(output, LoadAction.Load);
         commands.BeginRendering(_target);
@@ -97,7 +100,11 @@ public sealed class OverlayPass : IRenderPass
             ReadOnlySpan<byte> vertexBytes = MemoryMarshal.AsBytes(vertices);
             GpuBuffer buffer = Upload(_vertexBuffers, slot, vertexBytes, "Overlay");
             commands.SetPipeline(_shapes);
-            OverlayConstants constants = new OverlayConstants(viewProjection, buffer.BindlessIndex);
+            OverlayConstants constants = new OverlayConstants();
+            constants.ViewProjection = viewProjection;
+            constants.Vertices = buffer.BindlessIndex;
+            constants.Depth = depth.BindlessIndex;
+            constants.DepthScale = new Vector2(context.RenderWidth, context.RenderHeight) / new Vector2(context.Width, context.Height);
             commands.PushConstants(constants);
             commands.Draw(vertices.Length);
         }

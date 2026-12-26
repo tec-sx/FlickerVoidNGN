@@ -16,7 +16,7 @@ public sealed class CoatSurface
     private const float Away = -0.3f;
 
     // The corners of a cell lie up to so many cells off the surface in it, so what touches them reaches that much farther.
-    private const float Reach = 2;
+    private const float Room = 2;
 
     // Room for the last bits of a place that lies on the border of two bricks.
     private const float Margin = 0.02f;
@@ -27,6 +27,7 @@ public sealed class CoatSurface
     // Triangles that follow one another in a mesh lie near one another: so many are passed over at once.
     private const int BlockSize = 64;
 
+    private readonly CoatReach _reach = new CoatReach();
     private Triangle[] _triangles = Array.Empty<Triangle>();
     private Bounds[] _boxes = Array.Empty<Bounds>();
     private Bounds[] _blocks = Array.Empty<Bounds>();
@@ -39,6 +40,12 @@ public sealed class CoatSurface
     public int Count
     {
         get { return _count; }
+    }
+
+    /// <summary>How the stamp asked about last gets to the corners.</summary>
+    internal CoatReach StampReach
+    {
+        get { return _reach; }
     }
 
     public void Clear()
@@ -104,11 +111,12 @@ public sealed class CoatSurface
     internal ReadOnlySpan<uint> FindBricks(in CoatStamp stamp)
     {
         _found = 0;
-        Vector3 reach = new Vector3(stamp.Radius + Reach);
+        Vector3 range = new Vector3(CoatReach.GetRange(stamp.Radius));
         Vector3 farthest = new Vector3(Farthest);
-        Vector3 min = Vector3.Max(stamp.Centre - reach, -farthest);
-        Vector3 max = Vector3.Min(stamp.Centre + reach, farthest);
+        Vector3 min = Vector3.Max(stamp.Centre - range, -farthest);
+        Vector3 max = Vector3.Min(stamp.Centre + range, farthest);
         Bounds touched = new Bounds(min, max);
+        _reach.Begin(stamp.Centre, stamp.Normal, stamp.Radius);
         for (int first = 0; first < _count; first += BlockSize)
         {
             if (!_blocks[first / BlockSize].Intersects(in touched))
@@ -121,11 +129,13 @@ public sealed class CoatSurface
             {
                 if (_boxes[index].Intersects(in touched))
                 {
+                    _reach.Add(in _triangles[index].A, in _triangles[index].B, in _triangles[index].C);
                     FindBricks(index, in touched, in stamp);
                 }
             }
         }
 
+        _reach.Finish();
         return new ReadOnlySpan<uint>(_keys, 0, _found);
     }
 
@@ -199,7 +209,7 @@ public sealed class CoatSurface
         int lastUp = (int)MathF.Floor(last.Y);
         int lastAcross = (int)MathF.Floor(last.X);
         float thick = Vector3.Dot(Vector3.Abs(normal), half) + Margin;
-        float reach = stamp.Radius + Reach;
+        float reach = stamp.Radius + Room;
         for (int deep = (int)MathF.Floor(first.Z); deep <= lastDeep; deep++)
         {
             for (int up = (int)MathF.Floor(first.Y); up <= lastUp; up++)

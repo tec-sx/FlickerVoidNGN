@@ -12,14 +12,17 @@ using Straylight.Engine.Services.Logging;
 namespace Straylight.Editor.Core.Tests.Overlays;
 
 /// <summary>
-/// Draws the overlay over the editor view's picture of an empty scene with the grid and sky off (black, as the old editor's empty
-/// world), through an editor camera; the picture is read back as RGBA pixels, top row first. Skips the test without a GPU.
+/// Draws the overlay over the editor view's picture of a scene, empty unless told, with the grid and sky off (black, as the old editor's
+/// empty world), through an editor camera; the picture is read back as RGBA pixels, top row first. Skips the test without a GPU.
 /// </summary>
 internal sealed class OverlayPassTestsBuilder : IDisposable
 {
     public const int TargetSize = 63;
 
     private EditorView? _view;
+
+    /// <summary>What the scene has, as in its file; set it before the first overlay.</summary>
+    public string Entities { get; set; } = string.Empty;
 
     public EditorCamera Camera { get; } = new EditorCamera();
 
@@ -81,7 +84,7 @@ internal sealed class OverlayPassTestsBuilder : IDisposable
 
         _view.Grid.Visible = false;
         _view.SetSwitch(ViewSwitchType.Sky, false);
-        _view.Show("Scenes/Empty.slscene", "{ \"entities\": [] }");
+        _view.Show("Scenes/Empty.slscene", "{ \"entities\": [" + Entities + "] }");
         _view.Overlay.Begin(Camera, TargetSize);
         uint[] empty = Draw(_view);
         Background = empty[0];

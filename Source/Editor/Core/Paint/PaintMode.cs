@@ -22,9 +22,16 @@ public sealed class PaintMode : ToolMode
     private static readonly ToolBrush StartBrush = new ToolBrush(0.6f, 0.4f, 0.5f);
 
     private readonly BrushRing _ring = new BrushRing();
+    private readonly CoatReach _reach = new CoatReach();
 
-    // What wears the thing's paint near the brush, as the frame drawn has it.
+    // What wears the thing's paint near the brush, and its triangles there, as the frame drawn has them.
     private readonly List<Entity> _near = new List<Entity>();
+    private readonly List<SurfaceTriangle> _triangles = new List<SurfaceTriangle>();
+
+    // What turns the world into the cells of that paint, the length of one, and how deep the brush reaches.
+    private Matrix4x4 _toCells;
+    private float _cell;
+    private float _depth;
     private SurfaceHit _hit;
     private string _problem = string.Empty;
 
@@ -100,7 +107,7 @@ public sealed class PaintMode : ToolMode
 
     public override void Draw(OverlayBuilder overlay)
     {
-        _near.Clear();
+        _triangles.Clear();
         SceneEntity? thing = Stroke.IsOpen ? Stroke.Thing : Thing;
         if (thing is not null && Tool is not null && Tool.UsesBrush && Brush.IsOnSurface)
         {
@@ -146,26 +153,29 @@ public sealed class PaintMode : ToolMode
         }
     }
 
-    // The ring runs over what wears the thing's paint, where the brush ends on it.
+    // The ring runs over what wears the thing's paint, where the brush ends on it, and leaves out what the brush doesn't get straight to.
     protected override void DrawRing(OverlayBuilder overlay, float radius, Vector4 color, float width)
     {
-        Vector4 eye = new Vector4(-Camera.Forward, 0);
-        if (Camera.Projection == CameraProjection.Perspective)
-        {
-            eye = new Vector4(Camera.Position, 1);
-        }
-
-        float depth = FindDepth(radius);
+        float depth = _cell + ((_depth - _cell) * radius / Radius);
         _ring.Begin(_hit.Point, _hit.Normal, radius, depth);
-        for (int index = 0; index < _near.Count; index++)
+        for (int index = 0; index < _triangles.Count; index++)
         {
-            Surfaces.AddRing(_ring, _near[index], eye);
+            SurfaceTriangle triangle = _triangles[index];
+            if (triangle.IsSeen)
+            {
+                _ring.Add(triangle.A, triangle.B, triangle.C, triangle.Normal);
+            }
         }
 
         IReadOnlyList<Vector3> lines = _ring.Lines;
         for (int index = 0; index < lines.Count; index += 2)
         {
-            overlay.AddLine(lines[index], lines[index + 1], color, width);
+            Vector3 middle = (lines[index] + lines[index + 1]) / 2;
+            Vector3 cells = Vector3.Transform(middle, _toCells);
+            if (_reach.GetDetour(cells) == 0)
+            {
+                overlay.AddSurfaceLine(lines[index], lines[index + 1], color, width);
+            }
         }
     }
 
@@ -177,8 +187,19 @@ public sealed class PaintMode : ToolMode
             return;
         }
 
-        float reach = MathF.Max(Radius, FindDepth(Radius));
-        Surfaces.CollectNear(_hit.Point, reach, _near);
+        _toCells = Coats.GetWorldToCells(thing);
+        Matrix4x4 toWorld;
+        Matrix4x4.Invert(_toCells, out toWorld);
+        float cells = CoatDocument.GetScale(in _toCells);
+        float radius = Radius * cells;
+        _cell = 1 / cells;
+        _depth = CoatBrush.GetDepth(radius) * _cell;
+        Vector3 centre = Vector3.Transform(_hit.Point, _toCells);
+        Vector3 range = new Vector3(CoatReach.GetRange(radius));
+        Bounds inCells = new Bounds(centre - range, centre + range);
+        Bounds box = inCells.Transform(in toWorld);
+        _near.Clear();
+        Surfaces.CollectNear(box.Center, box.Extents.Length(), _near);
         for (int index = _near.Count - 1; index >= 0; index--)
         {
             if (!Coats.Wears(_near[index], entity))
@@ -187,14 +208,29 @@ public sealed class PaintMode : ToolMode
             }
         }
 
-        Surfaces.Read(_near);
-    }
+        Vector4 eye = new Vector4(-Camera.Forward, 0);
+        if (Camera.Projection == CameraProjection.Perspective)
+        {
+            eye = new Vector4(Camera.Position, 1);
+        }
 
-    // How deep a brush reaches into the thing, which the paint's cells tell.
-    private float FindDepth(float radius)
-    {
-        SceneEntity? thing = Stroke.IsOpen ? Stroke.Thing : Thing;
-        float cells = Coats.GetCells(thing!);
-        return CoatBrush.GetDepth(radius * cells) / cells;
+        Surfaces.Read(_near);
+        for (int index = 0; index < _near.Count; index++)
+        {
+            Surfaces.CollectTriangles(_near[index], in box, eye, _triangles);
+        }
+
+        Matrix4x4 turn = Matrix4x4.Transpose(toWorld);
+        Vector3 normal = Vector3.TransformNormal(_hit.Normal, turn);
+        _reach.Begin(centre, Vector3.Normalize(normal), radius);
+        for (int index = 0; index < _triangles.Count; index++)
+        {
+            Vector3 a = Vector3.Transform(_triangles[index].A, _toCells);
+            Vector3 b = Vector3.Transform(_triangles[index].B, _toCells);
+            Vector3 c = Vector3.Transform(_triangles[index].C, _toCells);
+            _reach.Add(in a, in b, in c);
+        }
+
+        _reach.Finish();
     }
 }

@@ -15,6 +15,9 @@ public sealed class OverlayBuilder
     private const int ConeSegments = 12;
     private const int MaxDashes = 400;
 
+    // How far a line on a surface is drawn before it, in pixels' worth.
+    private const float SurfaceLift = 0.25f;
+
     // The corners of each face and edge of a box, by GetCorners's numbering; fields, as inline arrays are made again on every call in Debug builds.
     private static readonly int[] BoxFaces = [0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3];
 
@@ -78,35 +81,16 @@ public sealed class OverlayBuilder
     /// <summary>A line of the given width in pixels, as a strip facing the camera with soft edges.</summary>
     public void AddLine(Vector3 from, Vector3 to, Vector4 color, float widthPixels)
     {
-        Vector3 along = to - from;
-        if (along.LengthSquared() < 1e-12f)
-        {
-            return;
-        }
+        AddStrip(from, to, color, widthPixels, 0);
+    }
 
-        Vector3 middle = (from + to) / 2;
-        Vector3 toEye = _camera.GetDirectionToEye(middle);
-        Vector3 side = Vector3.Cross(along, toEye);
-        if (side.LengthSquared() < 1e-12f)
-        {
-            return;
-        }
-
-        // The strip reaches a pixel past the line on either side; the shader fades it there by each corner's distance across.
-        Vector3 unitSide = Vector3.Normalize(side);
-        float reach = (widthPixels / 2) + 1;
-        float fromHalf = _camera.WorldUnitsPerPixel(from, _viewportHeight) * reach;
-        float toHalf = _camera.WorldUnitsPerPixel(to, _viewportHeight) * reach;
-        OverlayVertex a = new(from - (unitSide * fromHalf), -reach, color);
-        OverlayVertex b = new(from + (unitSide * fromHalf), reach, color);
-        OverlayVertex c = new(to + (unitSide * toHalf), reach, color);
-        OverlayVertex d = new(to - (unitSide * toHalf), -reach, color);
-        _vertices.Add(a);
-        _vertices.Add(b);
-        _vertices.Add(c);
-        _vertices.Add(a);
-        _vertices.Add(c);
-        _vertices.Add(d);
+    /// <summary>A line that lies on something the scene shows, and is hidden where another thing is before it.</summary>
+    public void AddSurfaceLine(Vector3 from, Vector3 to, Vector4 color, float widthPixels)
+    {
+        // What it lies on doesn't hide it by the last bits of their depths.
+        Vector3 fromEye = _camera.GetDirectionToEye(from) * (_camera.WorldUnitsPerPixel(from, _viewportHeight) * SurfaceLift);
+        Vector3 toEye = _camera.GetDirectionToEye(to) * (_camera.WorldUnitsPerPixel(to, _viewportHeight) * SurfaceLift);
+        AddStrip(from + fromEye, to + toEye, color, widthPixels, OverlayVertex.Surface);
     }
 
     /// <summary>A line of dashes, each as long on the screen as given and as far apart.</summary>
@@ -283,6 +267,41 @@ public sealed class OverlayBuilder
         Vector3 across = Vector3.Cross(axis, helper);
         first = Vector3.Normalize(across);
         second = Vector3.Cross(axis, first);
+    }
+
+    // The style is what is added to each corner's distance across.
+    private void AddStrip(Vector3 from, Vector3 to, Vector4 color, float widthPixels, float style)
+    {
+        Vector3 along = to - from;
+        if (along.LengthSquared() < 1e-12f)
+        {
+            return;
+        }
+
+        Vector3 middle = (from + to) / 2;
+        Vector3 toEye = _camera.GetDirectionToEye(middle);
+        Vector3 side = Vector3.Cross(along, toEye);
+        if (side.LengthSquared() < 1e-12f)
+        {
+            return;
+        }
+
+        // The strip reaches a pixel past the line on either side; the shader fades it there by each corner's distance across.
+        Vector3 unitSide = Vector3.Normalize(side);
+        float reach = (widthPixels / 2) + 1;
+        float fromHalf = _camera.WorldUnitsPerPixel(from, _viewportHeight) * reach;
+        float toHalf = _camera.WorldUnitsPerPixel(to, _viewportHeight) * reach;
+        float across = reach + style;
+        OverlayVertex a = new(from - (unitSide * fromHalf), -across, color);
+        OverlayVertex b = new(from + (unitSide * fromHalf), across, color);
+        OverlayVertex c = new(to + (unitSide * toHalf), across, color);
+        OverlayVertex d = new(to - (unitSide * toHalf), -across, color);
+        _vertices.Add(a);
+        _vertices.Add(b);
+        _vertices.Add(c);
+        _vertices.Add(a);
+        _vertices.Add(c);
+        _vertices.Add(d);
     }
 
     // Corner i takes x from bit 0, y from bit 1 and z from bit 2 of i, the minimum when the bit is clear.

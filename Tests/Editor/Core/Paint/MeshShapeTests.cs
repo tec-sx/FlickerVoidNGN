@@ -134,27 +134,30 @@ public sealed class MeshShapeTests
 
         Bounds box = new Bounds(new Vector3(10.2f, -5, 10.2f), new Vector3(10.8f, 5, 11.8f));
 
-        hills.CollectNear(in box, new Vector4(0, 1, 0, 0), false, OneSided, near);
+        hills.CollectNear(in box, near);
 
         near.Count.Should().BeInRange(4, 12, "it stands over two cells of two triangles each, and may touch those beside");
         near.Should().OnlyHaveUniqueItems();
     }
 
     [Fact]
-    public void CollectsOnlyWhatTheEyeSees()
+    public void TellsWhichTrianglesTheEyeSees()
     {
         MeshShape wall = MeshShapeTestsBuilder.BuildWall();
         Bounds box = new Bounds(new Vector3(-2), new Vector3(2));
         List<int> triangles = new List<int>();
 
-        wall.CollectNear(in box, new Vector4(0, 0, 5, 1), false, OneSided, triangles);
-        triangles.Should().HaveCount(2);
-        triangles.Clear();
-        wall.CollectNear(in box, new Vector4(0, 0, -5, 1), false, OneSided, triangles);
-        wall.CollectNear(in box, new Vector4(0, 0, 5, 1), true, OneSided, triangles);
-        triangles.Should().BeEmpty("one looks at its back, and the other has its fronts wound the other way");
-        wall.CollectNear(in box, new Vector4(0, 0, -5, 1), false, new bool[] { true }, triangles);
-        triangles.Should().HaveCount(2, "it is drawn from both sides");
+        wall.CollectNear(in box, triangles);
+
+        triangles.Should().HaveCount(2, "they are there from either side");
+        foreach (int triangle in triangles)
+        {
+            wall.IsSeen(triangle, new Vector4(0, 0, 5, 1), false, OneSided).Should().BeTrue();
+            wall.IsSeen(triangle, new Vector4(0, 0, 1, 0), false, OneSided).Should().BeTrue("from there a far eye looks too");
+            wall.IsSeen(triangle, new Vector4(0, 0, -5, 1), false, OneSided).Should().BeFalse("one looks at its back");
+            wall.IsSeen(triangle, new Vector4(0, 0, 5, 1), true, OneSided).Should().BeFalse("its fronts are wound the other way");
+            wall.IsSeen(triangle, new Vector4(0, 0, -5, 1), false, new bool[] { true }).Should().BeTrue("it is drawn from both sides");
+        }
     }
 
     private static SurfaceRay Look(Vector3 from, Vector3 way)

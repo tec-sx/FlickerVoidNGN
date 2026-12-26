@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 
 using Straylight.Editor.Core.Cameras;
 using Straylight.Editor.Core.Input;
+using Straylight.Editor.Core.Overlays;
 using Straylight.Editor.Core.Paint;
 using Straylight.Editor.Core.Viewports;
 using Straylight.Editor.Viewports;
@@ -189,6 +190,29 @@ public sealed class ViewportViewModelPaintTests : IDisposable
         _builder.Hold(new Vector3(2, 0.5f, 1.5f), 0.5f);
         _builder.FindFile("Crate").Should().Be("Scenes/Yard/Crate.slcoat");
         _builder.Read("Crate", 1, new Vector3(2, 0.5f, 1.5f), 4).Should().BeGreaterThan(200);
+    }
+
+    [Fact]
+    public void TheBrushAndItsRingLeaveOutTheFloorBehindTheWall()
+    {
+        // 30 cm behind the wall's front begins the floor of a room, 20 cm lower than the brush, and one looks down on it.
+        const string Outer = "{ \"id\": \"0000000000000001\", \"name\": \"Wall\", \"transform\": { \"position\": [0, 0, -0.15] }, \"solid\": { \"box\": [6, 4, 0.3] } }";
+        const string Floor = "{ \"id\": \"0000000000000006\", \"name\": \"Floor\", \"parent\": \"0000000000000001\", \"transform\": { \"position\": [0, 1.7, -2.15] }, \"solid\": { \"box\": [6, 0.1, 4] } }";
+        ViewportViewModel viewport = _builder.Build(Outer + ", " + Floor);
+        OverlayBuilder overlay = new OverlayBuilder();
+
+        _builder.MoveTo(Middle);
+        viewport.BuildOverlay(overlay, ViewportViewModelPaintTestsBuilder.Height);
+        _builder.Hold(Middle, 1);
+
+        overlay.Vertices.Length.Should().BeGreaterThan(300, "the ring lies on the wall");
+        foreach (OverlayVertex vertex in overlay.Vertices)
+        {
+            vertex.Position.Z.Should().BeGreaterThan(-0.1f);
+        }
+
+        _builder.ReadWall(1, 0, 1.8f).Should().BeGreaterThan(200);
+        _builder.Read("Wall", 1, new Vector3(0, 1.8f, -0.35f), 2).Should().Be(0);
     }
 
     [Fact]

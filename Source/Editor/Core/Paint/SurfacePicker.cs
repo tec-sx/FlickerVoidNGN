@@ -157,8 +157,11 @@ public sealed class SurfacePicker
         return _shapes[mesh];
     }
 
-    /// <summary>Adds what of a brush's ring lies on a look that <see cref="Read"/> was given, where it is seen from the eye, a place or, with a w of 0, a way.</summary>
-    public void AddRing(BrushRing ring, Entity look, Vector4 eye)
+    /// <summary>
+    /// Adds the triangles of a look that <see cref="Read"/> was given that may touch a box, and tells which are seen from the eye, a place
+    /// or, with a w of 0, a way.
+    /// </summary>
+    public void CollectTriangles(Entity look, in Bounds box, Vector4 eye, List<SurfaceTriangle> triangles)
     {
         MeshShape shape = GetShape(look);
         Matrix4x4 world = _scene.Game.Transforms.GetWorld(look);
@@ -168,12 +171,12 @@ public sealed class SurfacePicker
             return;
         }
 
-        Bounds box = ring.Box.Transform(in own);
+        Bounds boxInside = box.Transform(in own);
         Vector4 eyeInside = Vector4.Transform(eye, own);
         bool isMirrored = world.GetDeterminant() < 0;
         ReadOnlySpan<bool> twoSided = FindTwoSided(look);
         _triangles.Clear();
-        shape.CollectNear(in box, eyeInside, isMirrored, twoSided, _triangles);
+        shape.CollectNear(in boxInside, _triangles);
         Matrix4x4 turn = Matrix4x4.Transpose(own);
         for (int index = 0; index < _triangles.Count; index++)
         {
@@ -184,11 +187,13 @@ public sealed class SurfacePicker
             Vector3 middle = (a + b + c) / 3;
             Vector3 normal = shape.GetNormal(triangle, middle);
             normal = Vector3.TransformNormal(normal, turn);
-            normal = Vector3.Normalize(normal);
-            a = Vector3.Transform(a, world);
-            b = Vector3.Transform(b, world);
-            c = Vector3.Transform(c, world);
-            ring.Add(a, b, c, normal);
+            SurfaceTriangle near = new SurfaceTriangle();
+            near.A = Vector3.Transform(a, world);
+            near.B = Vector3.Transform(b, world);
+            near.C = Vector3.Transform(c, world);
+            near.Normal = Vector3.Normalize(normal);
+            near.IsSeen = shape.IsSeen(triangle, eyeInside, isMirrored, twoSided);
+            triangles.Add(near);
         }
     }
 

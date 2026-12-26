@@ -22,11 +22,11 @@ public sealed class CoatBrush
     // What is taken away to less than this is gone.
     private const float Least = 3;
 
-    // A wide brush reaches this deep, in cells, so what stands behind what it is held to stays clean.
+    // A wide brush reaches this deep, in cells.
     private const float Deepest = 5;
 
     // A brush narrower than this would fall between the corners.
-    private const float Narrowest = 1;
+    internal const float Narrowest = 1;
 
     // A brick's corners with one more all round.
     private const int Across = Coat.CornersAcross + 2;
@@ -68,7 +68,7 @@ public sealed class CoatBrush
         for (int index = 0; index < keys.Length; index++)
         {
             bool wasThere = Gather(coat, keys[index], layer);
-            _written[index] = (wasThere || !stamp.IsInverted) && Work(keys[index], in stamp, smooths, GetAmounts(index));
+            _written[index] = (wasThere || !stamp.IsInverted) && Work(keys[index], in stamp, surface.StampReach, smooths, GetAmounts(index));
         }
 
         int refused = 0;
@@ -158,7 +158,7 @@ public sealed class CoatBrush
     }
 
     // What a stamp makes of the brick gathered last; false when it changes nothing there.
-    private bool Work(uint key, in CoatStamp stamp, bool smooths, Span<byte> amounts)
+    private bool Work(uint key, in CoatStamp stamp, CoatReach reach, bool smooths, Span<byte> amounts)
     {
         int side;
         int across;
@@ -181,7 +181,7 @@ public sealed class CoatBrush
                     int before = Math.Max((int)_around[at], 0);
                     int after = before;
                     Vector3 place = Coat.Turn(side, first + new Vector3(x, y, z));
-                    float weight = GetWeight(place - stamp.Centre, stamp.Normal, radius, flatter, stamp.Falloff);
+                    float weight = GetWeight(place, in stamp, reach, radius, flatter);
                     if (weight > 0)
                     {
                         float target = stamp.IsInverted ? 0 : Whole;
@@ -257,14 +257,21 @@ public sealed class CoatBrush
     }
 
     // A corner stands for the surface up to a cell off it, so a narrow brush lays as much as a wide one; past that, depth counts more
-    // than what lies across, by as much as the brush is wider than it reaches deep.
-    private static float GetWeight(Vector3 away, Vector3 normal, float radius, float flatter, float falloff)
+    // than what lies across, by as much as the brush is wider than it reaches deep. What lies behind something is as far off as the way
+    // round it is long.
+    private static float GetWeight(Vector3 place, in CoatStamp stamp, CoatReach reach, float radius, float flatter)
     {
-        float deep = Vector3.Dot(away, normal);
+        Vector3 away = place - stamp.Centre;
+        float deep = Vector3.Dot(away, stamp.Normal);
         float across = MathF.Max(away.LengthSquared() - (deep * deep), 0);
         float counted = MathF.Max(MathF.Abs(deep) - 1, 0) * flatter;
         float distance = MathF.Sqrt(across + (counted * counted));
-        return Falloff.GetWeight(distance, radius, falloff);
+        if (distance < radius)
+        {
+            distance += reach.GetDetour(place);
+        }
+
+        return Falloff.GetWeight(distance, radius, stamp.Falloff);
     }
 
     // The mean of what lies beside a corner, of as many of the six as there are.

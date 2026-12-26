@@ -75,11 +75,8 @@ public sealed class MeshShape
         return nearest;
     }
 
-    /// <summary>
-    /// Adds the triangles that may touch a box and show their front to the eye, or are drawn from both sides, each by its first index.
-    /// The eye is a place of the mesh's own space or, with a w of 0, the way to it from everywhere.
-    /// </summary>
-    public void CollectNear(in Bounds box, Vector4 eye, bool isMirrored, ReadOnlySpan<bool> twoSided, List<int> triangles)
+    /// <summary>Adds the triangles that may touch a box, each by its first index.</summary>
+    public void CollectNear(in Bounds box, List<int> triangles)
     {
         for (int index = 0; index < _runs.Count; index++)
         {
@@ -89,16 +86,34 @@ public sealed class MeshShape
                 continue;
             }
 
-            bool isTwoSided = run.Part < twoSided.Length && twoSided[run.Part];
             for (int triangle = run.First; triangle < run.End; triangle += 3)
             {
                 Bounds own = Enclose(triangle, triangle + 3);
-                if (own.Intersects(in box) && (isTwoSided || IsSeen(triangle, eye, isMirrored)))
+                if (own.Intersects(in box))
                 {
                     triangles.Add(triangle);
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a triangle shows its front to the eye, or is of a part that is drawn from both sides. The eye is a place of the mesh's own
+    /// space or, with a w of 0, the way to it from everywhere.
+    /// </summary>
+    public bool IsSeen(int triangle, Vector4 eye, bool isMirrored, ReadOnlySpan<bool> twoSided)
+    {
+        int part = GetPart(triangle);
+        if (part < twoSided.Length && twoSided[part])
+        {
+            return true;
+        }
+
+        Vector3 a = GetCorner(triangle);
+        Vector3 front = Vector3.Cross(GetCorner(triangle + 2) - a, GetCorner(triangle + 1) - a);
+        Vector3 toEye = new Vector3(eye.X, eye.Y, eye.Z) - (a * eye.W);
+        float toward = Vector3.Dot(front, toEye);
+        return toward != 0 && toward > 0 != isMirrored;
     }
 
     public Vector3 GetCorner(int index)
@@ -155,15 +170,6 @@ public sealed class MeshShape
 
         Vector3 room = new Vector3(Room) + (Vector3.Max(Vector3.Abs(box.Min), Vector3.Abs(box.Max)) * Room);
         return new Bounds(box.Min - room, box.Max + room);
-    }
-
-    private bool IsSeen(int triangle, Vector4 eye, bool isMirrored)
-    {
-        Vector3 a = GetCorner(triangle);
-        Vector3 front = Vector3.Cross(GetCorner(triangle + 2) - a, GetCorner(triangle + 1) - a);
-        Vector3 toEye = new Vector3(eye.X, eye.Y, eye.Z) - (a * eye.W);
-        float toward = Vector3.Dot(front, toEye);
-        return toward != 0 && toward > 0 != isMirrored;
     }
 
     // Möller and Trumbore's test, which tells the side it is met from by the determinant's sign: fronts are wound clockwise.

@@ -172,19 +172,18 @@ public sealed class CoatDocument
         return entity.IsNone || !Coats.Has(entity) ? null : Coats.Get(entity).Coat;
     }
 
-    /// <summary>How many cells of its paint a metre of a thing has.</summary>
-    public float GetCells(SceneEntity thing)
+    /// <summary>What turns a place in the world into cells of the paint a thing has, or would first get.</summary>
+    public Matrix4x4 GetWorldToCells(SceneEntity thing)
     {
-        Entity entity = _scene.FindShown(thing);
         Coat? coat = FindCoat(thing);
         if (coat is null)
         {
-            return 1 / Coat.DefaultCell;
+            coat = new Coat(Coat.DefaultCell, FindSize(thing));
         }
 
+        Entity entity = _scene.FindShown(thing);
         Matrix4x4 world = Game.Transforms.GetWorld(entity);
-        Matrix4x4 toCells = coat.GetWorldToCells(in world);
-        return GetScale(in toCells);
+        return coat.GetWorldToCells(in world);
     }
 
     /// <summary>How much longer a length comes out of a matrix on average.</summary>
