@@ -292,10 +292,10 @@ public sealed class OverlayBuilder
         float fromHalf = _camera.WorldUnitsPerPixel(from, _viewportHeight) * reach;
         float toHalf = _camera.WorldUnitsPerPixel(to, _viewportHeight) * reach;
         float across = reach + style;
-        OverlayVertex a = new(from - (unitSide * fromHalf), -across, color);
-        OverlayVertex b = new(from + (unitSide * fromHalf), across, color);
-        OverlayVertex c = new(to + (unitSide * toHalf), across, color);
-        OverlayVertex d = new(to - (unitSide * toHalf), -across, color);
+        OverlayVertex a = new OverlayVertex(from - (unitSide * fromHalf), -across, color);
+        OverlayVertex b = new OverlayVertex(from + (unitSide * fromHalf), across, color);
+        OverlayVertex c = new OverlayVertex(to + (unitSide * toHalf), across, color);
+        OverlayVertex d = new OverlayVertex(to - (unitSide * toHalf), -across, color);
         _vertices.Add(a);
         _vertices.Add(b);
         _vertices.Add(c);
